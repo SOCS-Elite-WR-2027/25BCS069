@@ -1,11 +1,20 @@
 package com.switchcontrol.app.navigation
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import com.switchcontrol.app.domain.model.AppSettings
+import com.switchcontrol.app.ui.components.SwitchNavigationRail
 import com.switchcontrol.app.ui.screens.about.AboutScreen
 import com.switchcontrol.app.ui.screens.accessibility.AccessibilitySetupScreen
 import com.switchcontrol.app.ui.screens.appearance.AppearanceScreen
@@ -24,6 +33,13 @@ import com.switchcontrol.app.ui.screens.splash.SplashScreen
 import com.switchcontrol.app.ui.screens.switchconfig.SwitchConfigScreen
 import com.switchcontrol.app.ui.settings.SettingsViewModel
 
+/**
+ * Root navigation. On phones the dashboard is the hub and every screen is
+ * pushed on top of it. On tablets, unfolded foldables and desktop windows a
+ * persistent side rail is shown for the top-level destinations, while focused
+ * flows (onboarding, emergency, scan controls...) still take over the full
+ * screen.
+ */
 @Composable
 fun AppNavHost(
     navController: NavHostController,
@@ -31,7 +47,52 @@ fun AppNavHost(
 ) {
     val settings by settingsViewModel.settings.collectAsStateWithLifecycle()
     val ready by settingsViewModel.ready.collectAsStateWithLifecycle()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = backStackEntry?.destination?.route
 
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val layout = navigationLayoutForWidth(maxWidth.value)
+        val showRail = layout.usesSideRail && isTopLevelRoute(currentRoute)
+
+        Row(modifier = Modifier.fillMaxSize()) {
+            if (showRail) {
+                SwitchNavigationRail(
+                    selectedRoute = currentRoute,
+                    onNavigate = { route -> navController.navigateTopLevel(route) }
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            ) {
+                SwitchNavGraph(
+                    navController = navController,
+                    settings = settings,
+                    ready = ready,
+                    settingsViewModel = settingsViewModel
+                )
+            }
+        }
+    }
+}
+
+/** Moves between top-level destinations without stacking duplicates. */
+private fun NavHostController.navigateTopLevel(route: Route) {
+    navigate(route.path) {
+        popUpTo(Route.Dashboard.path) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+}
+
+@Composable
+private fun SwitchNavGraph(
+    navController: NavHostController,
+    settings: AppSettings,
+    ready: Boolean,
+    settingsViewModel: SettingsViewModel
+) {
     NavHost(navController = navController, startDestination = Route.Splash.path) {
         composable(Route.Splash.path) {
             SplashScreen(
