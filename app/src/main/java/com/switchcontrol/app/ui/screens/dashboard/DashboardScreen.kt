@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,6 +24,8 @@ import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.Emergency
 import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.TouchApp
@@ -34,6 +37,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -51,6 +55,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.switchcontrol.app.domain.model.AppSettings
 import com.switchcontrol.app.domain.model.ScanStatus
+import com.switchcontrol.app.domain.model.ScanUiState
 import com.switchcontrol.app.navigation.Route
 import com.switchcontrol.app.scanner.rememberSwitchScanner
 import com.switchcontrol.app.ui.components.AccessibleCard
@@ -59,6 +64,9 @@ import com.switchcontrol.app.ui.components.ScanStatusBar
 import com.switchcontrol.app.ui.components.StatusChip
 import com.switchcontrol.app.ui.components.SwitchStatusIndicator
 import com.switchcontrol.app.ui.dashboard.DashboardViewModel
+import com.switchcontrol.app.ui.theme.Radius
+import com.switchcontrol.app.ui.theme.Sizes
+import com.switchcontrol.app.ui.theme.Spacing
 import com.switchcontrol.app.ui.theme.SuccessContainerLight
 import com.switchcontrol.app.ui.theme.SuccessGreen
 import com.switchcontrol.app.ui.theme.WarningAmber
@@ -143,8 +151,10 @@ fun DashboardScreen(
             item {
                 WelcomeCard(
                     serviceEnabled = serviceEnabled,
-                    scanStatus = scanState.status,
-                    onOpenScanControls = { onNavigate(Route.ScanControl) }
+                    scanState = scanState,
+                    onOpenScanControls = { onNavigate(Route.ScanControl) },
+                    onToggleScanning = viewModel::toggleScanning,
+                    onStopScanning = viewModel::stopScanning
                 )
             }
 
@@ -205,25 +215,38 @@ fun DashboardScreen(
 @Composable
 private fun WelcomeCard(
     serviceEnabled: Boolean,
-    scanStatus: ScanStatus,
-    onOpenScanControls: () -> Unit
+    scanState: ScanUiState,
+    onOpenScanControls: () -> Unit,
+    onToggleScanning: () -> Unit,
+    onStopScanning: () -> Unit
 ) {
     val statusText = when {
         !serviceEnabled -> "Setup needed"
-        scanStatus == ScanStatus.SCANNING -> "Scanning other apps"
-        scanStatus == ScanStatus.PAUSED -> "Scanning paused"
+        scanState.status == ScanStatus.SCANNING -> "Scanning other apps"
+        scanState.status == ScanStatus.PAUSED -> "Scanning paused"
         else -> "Ready"
+    }
+    val actionLabel = when {
+        !scanState.available -> "Set up scanning"
+        scanState.status == ScanStatus.SCANNING -> "Pause scanning"
+        scanState.status == ScanStatus.PAUSED -> "Resume scanning"
+        else -> "Start scanning"
+    }
+    val actionIcon = when (scanState.status) {
+        ScanStatus.SCANNING -> Icons.Rounded.Pause
+        ScanStatus.PAUSED -> Icons.Rounded.PlayArrow
+        ScanStatus.IDLE -> Icons.Rounded.TouchApp
     }
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
+            .clip(RoundedCornerShape(Radius.dialog))
             .background(
                 Brush.linearGradient(
                     listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.secondary)
                 )
             )
-            .padding(24.dp)
+            .padding(Spacing.xxl)
     ) {
         Column {
             Text(
@@ -231,33 +254,46 @@ private fun WelcomeCard(
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color.White.copy(alpha = 0.8f)
             )
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(Spacing.xs))
             Text(
                 text = "Your phone, one press at a time",
                 style = MaterialTheme.typography.headlineSmall,
                 color = Color.White
             )
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(Spacing.lg))
             StatusChip(
                 text = statusText,
                 containerColor = Color.White.copy(alpha = 0.18f),
                 contentColor = Color.White
             )
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(Spacing.lg))
             Button(
-                onClick = onOpenScanControls,
+                onClick = {
+                    if (scanState.available) onToggleScanning() else onOpenScanControls()
+                },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(60.dp),
-                shape = RoundedCornerShape(18.dp),
+                    .heightIn(min = Sizes.minAction),
+                shape = RoundedCornerShape(Radius.lg),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color.White,
                     contentColor = MaterialTheme.colorScheme.primary
                 )
             ) {
-                Icon(Icons.Rounded.TouchApp, contentDescription = null)
-                Spacer(Modifier.width(10.dp))
-                Text("Scan controls", style = MaterialTheme.typography.titleMedium)
+                Icon(actionIcon, contentDescription = null)
+                Spacer(Modifier.width(Spacing.md))
+                Text(actionLabel, style = MaterialTheme.typography.titleMedium)
+            }
+            Spacer(Modifier.height(Spacing.xs))
+            Row {
+                TextButton(onClick = onOpenScanControls, modifier = Modifier.weight(1f)) {
+                    Text("Scan controls", color = Color.White)
+                }
+                if (scanState.status != ScanStatus.IDLE) {
+                    TextButton(onClick = onStopScanning, modifier = Modifier.weight(1f)) {
+                        Text("Stop scanning", color = Color.White)
+                    }
+                }
             }
         }
     }
