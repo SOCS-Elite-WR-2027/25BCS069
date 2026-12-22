@@ -28,6 +28,8 @@ import androidx.compose.ui.window.Dialog
 import com.switchcontrol.app.domain.model.AppSettings
 import com.switchcontrol.app.input.SwitchInputGate
 import com.switchcontrol.app.scanner.rememberSwitchScanner
+import com.switchcontrol.app.ui.theme.Radius
+import com.switchcontrol.app.ui.theme.Spacing
 
 /**
  * Outlined text field that temporarily stops the switch from being captured
@@ -58,7 +60,7 @@ fun AccessibleTextField(
         placeholder = placeholder?.let { { Text(it) } },
         singleLine = singleLine,
         visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(Radius.md),
         textStyle = MaterialTheme.typography.bodyLarge,
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(
@@ -95,23 +97,23 @@ fun SwitchActionDialog(
 ) {
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(Radius.dialog),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 6.dp
         ) {
             Column(
                 modifier = Modifier
-                    .padding(24.dp)
+                    .padding(Spacing.xxl)
                     .verticalScroll(rememberScrollState())
             ) {
                 Text(title, style = MaterialTheme.typography.titleLarge)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(Spacing.sm))
                 Text(
                     message,
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(Spacing.lg))
 
                 val scanner = rememberSwitchScanner(
                     itemCount = options.size,
@@ -122,7 +124,7 @@ fun SwitchActionDialog(
                 )
 
                 ScanStatusBar(scanner = scanner, labels = options)
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(Spacing.md))
                 options.forEachIndexed { index, option ->
                     val destructive = index == destructiveIndex
                     LargeActionButton(
@@ -135,7 +137,7 @@ fun SwitchActionDialog(
                         contentColor = if (destructive) MaterialTheme.colorScheme.onError
                         else MaterialTheme.colorScheme.onPrimary
                     )
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(Spacing.sm))
                 }
             }
         }

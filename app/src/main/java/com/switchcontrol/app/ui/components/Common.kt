@@ -48,6 +48,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.switchcontrol.app.ui.theme.Elevation
+import com.switchcontrol.app.ui.theme.Radius
+import com.switchcontrol.app.ui.theme.Sizes
+import com.switchcontrol.app.ui.theme.Spacing
 
 /** Rounded gradient logo used on the splash, onboarding and about screens. */
 @Composable
@@ -81,14 +85,14 @@ fun SectionCard(
     title: String? = null,
     subtitle: String? = null,
     icon: ImageVector? = null,
-    contentPadding: PaddingValues = PaddingValues(20.dp),
+    contentPadding: PaddingValues = PaddingValues(Spacing.xl),
     content: @Composable ColumnScope.() -> Unit
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(Radius.xl),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = Elevation.none)
     ) {
         Column(modifier = Modifier.padding(contentPadding)) {
             if (title != null) {
@@ -125,7 +129,7 @@ fun SectionCard(
                         }
                     }
                 }
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(Spacing.lg))
             }
             content()
         }
@@ -143,11 +147,11 @@ fun StatusChip(
     Surface(
         color = containerColor,
         contentColor = contentColor,
-        shape = RoundedCornerShape(50),
+        shape = RoundedCornerShape(Radius.pill),
         modifier = modifier
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = Spacing.md, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (icon != null) {
@@ -176,13 +180,13 @@ fun BigControlButton(
         enabled = enabled,
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 64.dp),
-        shape = RoundedCornerShape(20.dp),
+            .heightIn(min = Sizes.minAction),
+        shape = RoundedCornerShape(Radius.lg),
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
             contentColor = contentColor
         ),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp)
+        contentPadding = PaddingValues(horizontal = Spacing.xl, vertical = 14.dp)
     ) {
         if (icon != null) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(26.dp))
@@ -216,14 +220,14 @@ fun ControlTile(
     Surface(
         onClick = onClick,
         enabled = enabled,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(Radius.lg),
         color = container,
         modifier = modifier
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 20.dp, horizontal = 12.dp),
+                .padding(vertical = Spacing.xl, horizontal = Spacing.md),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
@@ -257,9 +261,9 @@ fun SettingToggleRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(Radius.md))
             .clickable(enabled = enabled) { onCheckedChange(!checked) }
-            .padding(vertical = 10.dp, horizontal = 4.dp),
+            .padding(vertical = 10.dp, horizontal = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (icon != null) {
@@ -297,9 +301,9 @@ fun SettingNavRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(Radius.md))
             .clickable(onClick = onClick)
-            .padding(vertical = 12.dp, horizontal = 4.dp),
+            .padding(vertical = Spacing.md, horizontal = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (icon != null) {
@@ -393,16 +397,16 @@ fun <T> SegmentedChoice(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(Radius.md))
             .background(MaterialTheme.colorScheme.surfaceVariant)
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+            .padding(Spacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
     ) {
         options.forEach { option ->
             val isSelected = option == selected
             Surface(
                 onClick = { onSelect(option) },
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(Radius.sm),
                 color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
                 contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary
                 else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -412,7 +416,7 @@ fun <T> SegmentedChoice(
                     text = label(option),
                     style = MaterialTheme.typography.labelLarge,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp)
+                    modifier = Modifier.padding(vertical = 10.dp, horizontal = Spacing.xs)
                 )
             }
         }

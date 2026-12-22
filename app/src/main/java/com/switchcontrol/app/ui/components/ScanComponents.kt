@@ -48,6 +48,9 @@ import com.switchcontrol.app.domain.model.ScanStatus
 import com.switchcontrol.app.domain.model.ScanUiState
 import com.switchcontrol.app.scanner.ScanPhase
 import com.switchcontrol.app.scanner.SwitchScannerState
+import com.switchcontrol.app.ui.theme.Radius
+import com.switchcontrol.app.ui.theme.Sizes
+import com.switchcontrol.app.ui.theme.Spacing
 import com.switchcontrol.app.utils.formatSeconds
 
 /**
@@ -68,24 +71,24 @@ fun AccessibleCard(
     content: (@Composable ColumnScope.() -> Unit)? = null
 ) {
     val highlighted = scanner?.isHighlighted(index) == true
-    val shape = RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(Radius.xl)
     Surface(
         onClick = onClick,
         shape = shape,
         color = if (highlighted) highlightedColor else MaterialTheme.colorScheme.surface,
         border = BorderStroke(
-            width = if (highlighted) 4.dp else 1.dp,
+            width = if (highlighted) Sizes.highlightBorder else 1.dp,
             color = if (highlighted) MaterialTheme.colorScheme.primary
             else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
         ),
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 88.dp)
+            .heightIn(min = Sizes.minCard)
             .semantics {
                 if (highlighted) stateDescription = "Highlighted"
             }
     ) {
-        Column(modifier = Modifier.padding(20.dp)) {
+        Column(modifier = Modifier.padding(Spacing.xl)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (icon != null) {
                     Box(
@@ -106,7 +109,7 @@ fun AccessibleCard(
                             modifier = Modifier.size(26.dp)
                         )
                     }
-                    Spacer(Modifier.width(16.dp))
+                    Spacer(Modifier.width(Spacing.lg))
                 }
                 Column(Modifier.weight(1f)) {
                     Text(
@@ -124,7 +127,7 @@ fun AccessibleCard(
                 }
             }
             if (content != null) {
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(Spacing.md))
                 content()
             }
         }
@@ -146,7 +149,7 @@ fun LargeActionButton(
     contentColor: Color = MaterialTheme.colorScheme.onPrimary
 ) {
     val highlighted = scanner?.isHighlighted(index) == true
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(Radius.lg)
     Button(
         onClick = onClick,
         enabled = enabled,
@@ -155,19 +158,19 @@ fun LargeActionButton(
             containerColor = containerColor,
             contentColor = contentColor
         ),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+        contentPadding = PaddingValues(horizontal = Spacing.xl, vertical = 14.dp),
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 64.dp)
+            .heightIn(min = Sizes.minAction)
             .border(
-                width = if (highlighted) 4.dp else 0.dp,
+                width = if (highlighted) Sizes.highlightBorder else 0.dp,
                 color = if (highlighted) MaterialTheme.colorScheme.primary else Color.Transparent,
                 shape = shape
             )
     ) {
         if (icon != null) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(26.dp))
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(Spacing.md))
         }
         Column(Modifier.weight(1f, fill = false)) {
             Text(label, style = MaterialTheme.typography.titleMedium)
@@ -209,7 +212,7 @@ fun ScanStatusBar(
         modifier = modifier.fillMaxWidth()
     ) {
         Row(
-            modifier = Modifier.padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+            modifier = Modifier.padding(start = Spacing.lg, end = 6.dp, top = Spacing.sm, bottom = Spacing.sm),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
@@ -221,7 +224,7 @@ fun ScanStatusBar(
                         CircleShape
                     )
             )
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(Spacing.md))
             Column(Modifier.weight(1f)) {
                 Text(
                     text = if (scanner.paused) "Scanning paused" else label,
@@ -270,7 +273,7 @@ fun ScanningControlPanel(
                 tint = if (state.available) MaterialTheme.colorScheme.secondary
                 else MaterialTheme.colorScheme.outline
             )
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(Spacing.sm))
             Text(statusLabel, style = MaterialTheme.typography.titleSmall)
             Spacer(Modifier.weight(1f))
             if (state.total > 0) {
@@ -281,7 +284,7 @@ fun ScanningControlPanel(
                 )
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(Spacing.sm))
         Text(
             text = state.currentLabel ?: if (state.available) "Nothing highlighted yet"
             else "Enable the SwitchControl accessibility service to scan other apps.",
@@ -294,7 +297,7 @@ fun ScanningControlPanel(
                 color = MaterialTheme.colorScheme.error
             )
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(Spacing.lg))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             when {
                 state.status == ScanStatus.SCANNING -> ControlTile(
@@ -364,13 +367,13 @@ fun AccessibleDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(Radius.dialog),
         title = { Text(title, style = MaterialTheme.typography.titleLarge) },
         text = {
             Column {
                 Text(message, style = MaterialTheme.typography.bodyLarge)
                 if (extraContent != null) {
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(Spacing.md))
                     extraContent()
                 }
             }
@@ -411,7 +414,7 @@ fun SwitchStatusIndicator(
                     CircleShape
                 )
         )
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(Spacing.sm))
         Text(
             text = buildString {
                 append(if (connected) "Switch connected" else "Switch not detected")
