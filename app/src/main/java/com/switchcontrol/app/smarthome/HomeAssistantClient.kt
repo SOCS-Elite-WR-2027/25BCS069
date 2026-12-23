@@ -14,9 +14,26 @@ data class SmartDevice(
     val name: String,
     val domain: String,
     val state: String,
-    val simulated: Boolean = false
+    val simulated: Boolean = false,
+    val brightness: Int? = null,
+    val fanSpeed: Int? = null,
+    val temperature: Float? = null
 ) {
-    val isOn: Boolean get() = state == "on" || state == "playing"
+    val isOn: Boolean
+        get() = state.lowercase() in setOf("on", "playing", "heat", "cool", "auto", "dry", "fan_only")
+
+    /** False when the platform reports the entity as unreachable. */
+    val isAvailable: Boolean
+        get() = state != "unavailable" && state != "unknown"
+
+    /** Human readable state including the values that matter per device type. */
+    val stateLabel: String
+        get() = buildString {
+            append(if (isAvailable) state.replaceFirstChar { it.uppercase() } else "Unavailable")
+            brightness?.let { append(" · $it% light") }
+            fanSpeed?.let { append(" · $it% speed") }
+            temperature?.let { append(" · ${it.toInt()}°C") }
+        }
 }
 
 /**
@@ -48,14 +65,19 @@ class HomeAssistantClient(
         }
     }
 
-    suspend fun callService(domain: String, service: String, entityId: String): Result<Unit> =
-        withContext(Dispatchers.IO) {
-            runCatching {
-                val payload = JSONObject().put("entity_id", entityId).toString()
-                request("/api/services/$domain/$service", "POST", payload)
-                Unit
-            }
+    suspend fun callService(
+        domain: String,
+        service: String,
+        entityId: String,
+        attributes: Map<String, Any?> = emptyMap()
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val payload = JSONObject().put("entity_id", entityId)
+            attributes.forEach { (key, value) -> payload.put(key, value) }
+            request("/api/services/$domain/$service", "POST", payload.toString())
+            Unit
         }
+    }
 
     private fun parseDevices(body: String): List<SmartDevice> {
         val array = JSONArray(body)
@@ -67,11 +89,17 @@ class HomeAssistantClient(
             if (domain !in SUPPORTED_DOMAINS) continue
             val attributes = item.optJSONObject("attributes")
             val friendlyName = attributes?.optString("friendly_name")?.takeIf { it.isNotBlank() }
+            val rawBrightness = attributes?.optInt("brightness", -1) ?: -1
+            val rawPercentage = attributes?.optInt("percentage", -1) ?: -1
+            val rawTemperature = attributes?.optDouble("current_temperature", Double.NaN) ?: Double.NaN
             devices += SmartDevice(
                 entityId = entityId,
                 name = friendlyName ?: entityId.substringAfter('.'),
                 domain = domain,
-                state = item.optString("state", "unknown")
+                state = item.optString("state", "unknown"),
+                brightness = rawBrightness.takeIf { it >= 0 }?.let { it * 100 / 255 },
+                fanSpeed = rawPercentage.takeIf { it >= 0 },
+                temperature = rawTemperature.takeIf { !it.isNaN() }?.toFloat()
             )
         }
         return devices.sortedBy { it.name.lowercase() }

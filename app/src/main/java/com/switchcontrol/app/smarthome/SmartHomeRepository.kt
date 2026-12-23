@@ -14,79 +14,178 @@ sealed interface SmartHomeStatus {
 }
 
 /**
- * Owns the smart-home device list. In demo mode (the default, and whenever no
- * server is configured) devices are simulated and every card is labelled as
- * such. With a configured Home Assistant server the list comes from its REST
- * API and a failed call clears the list instead of showing stale fake state.
+ * Owns the smart-home device list and controls.
+ *
+ * In demo mode (the default, and whenever no server is configured) devices come
+ * from [SimulatedDeviceTransport] and every card is labelled as simulated. With
+ * a configured Home Assistant server the list and the commands go through
+ * [HomeAssistantDeviceAdapter]; a failed call clears stale state and reports the
+ * real error instead of pretending the device changed.
  */
-class SmartHomeRepository {
+class SmartHomeRepository : SmartDeviceService {
 
-    private var demoDevices = listOf(
-        SmartDevice("light.living_room", "Living room light", "light", "on", simulated = true),
-        SmartDevice("light.bedroom", "Bedroom light", "light", "off", simulated = true),
-        SmartDevice("fan.ceiling", "Ceiling fan", "fan", "off", simulated = true),
-        SmartDevice("climate.ac", "Air conditioner", "climate", "off", simulated = true),
-        SmartDevice("switch.smart_plug", "Smart plug", "switch", "on", simulated = true)
-    )
+    private val transport = SimulatedDeviceTransport()
 
-    private val _devices = MutableStateFlow(demoDevices)
-    val devices: StateFlow<List<SmartDevice>> = _devices.asStateFlow()
+    private val _devices = MutableStateFlow(transport.snapshot())
+    override val devices: StateFlow<List<SmartDevice>> = _devices.asStateFlow()
 
     private val _status = MutableStateFlow<SmartHomeStatus>(SmartHomeStatus.Demo)
-    val status: StateFlow<SmartHomeStatus> = _status.asStateFlow()
+    override val status: StateFlow<SmartHomeStatus> = _status.asStateFlow()
 
     private val _message = MutableStateFlow<String?>(null)
-    val message: StateFlow<String?> = _message.asStateFlow()
+    override val message: StateFlow<String?> = _message.asStateFlow()
+
+    override fun groups(): List<DeviceGroup> =
+        _devices.value
+            .groupBy { groupLabelFor(it.domain) }
+            .map { (label, devices) -> DeviceGroup(label, devices) }
 
     fun isConfigured(settings: AppSettings): Boolean =
         settings.smartHomeUrl.isNotBlank() && settings.smartHomeToken.isNotBlank()
 
-    suspend fun refresh(settings: AppSettings) {
-        if (settings.smartHomeDemoMode || !isConfigured(settings)) {
-            _devices.value = demoDevices
+    private fun usesSimulation(settings: AppSettings): Boolean =
+        settings.smartHomeDemoMode || !isConfigured(settings)
+
+    override suspend fun refresh(settings: AppSettings) {
+        if (usesSimulation(settings)) {
+            _devices.value = transport.snapshot()
             _status.value = SmartHomeStatus.Demo
             return
         }
         _status.value = SmartHomeStatus.Loading
-        val client = HomeAssistantClient(settings.smartHomeUrl, settings.smartHomeToken)
-        client.fetchDevices()
+        HomeAssistantDeviceAdapter(settings).fetchDevices()
             .onSuccess { fetched ->
                 _devices.value = fetched
                 _status.value = SmartHomeStatus.Connected
             }
             .onFailure { error ->
                 _devices.value = emptyList()
-                _status.value = SmartHomeStatus.Error(error.message ?: "Could not reach Home Assistant.")
+                _status.value = SmartHomeStatus.Error(
+                    error.message ?: "Could not reach Home Assistant."
+                )
             }
     }
 
-    /** Toggles [device]; only claims success when the real call succeeded. */
-    suspend fun toggle(device: SmartDevice, settings: AppSettings) {
-        if (device.simulated) {
-            demoDevices = demoDevices.map {
-                if (it.entityId == device.entityId) {
-                    it.copy(state = if (it.isOn) "off" else "on")
-                } else {
-                    it
-                }
-            }
-            _devices.value = demoDevices
-            _message.value = "Demo mode: \"${device.name}\" is simulated, nothing was sent to a real device."
+    override suspend fun setPower(device: SmartDevice, on: Boolean, settings: AppSettings) {
+        if (!device.isAvailable) {
+            _message.value = "${device.name} is unavailable right now."
             return
         }
-        val client = HomeAssistantClient(settings.smartHomeUrl, settings.smartHomeToken)
-        val service = HomeAssistantClient.serviceFor(device.domain, !device.isOn)
-        client.callService(device.domain, service, device.entityId)
+        if (device.simulated) {
+            transport.setPower(device.entityId, on)
+            _devices.value = transport.snapshot()
+            _message.value = "Demo: \"${device.name}\" turned ${if (on) "on" else "off"} locally. No real device changed."
+            return
+        }
+        HomeAssistantDeviceAdapter(settings)
+            .callService(device.domain, if (on) "turn_on" else "turn_off", device.entityId)
             .onSuccess {
                 refresh(settings)
-                _message.value = "${device.name}: ${if (device.isOn) "turning off" else "turning on"} sent to Home Assistant."
+                _message.value = "${device.name}: ${if (on) "turn on" else "turn off"} sent to Home Assistant."
             }
             .onFailure { error ->
                 _message.value = "Could not control ${device.name}: ${error.message}"
             }
     }
 
-    fun clearMessage() {
+    override suspend fun adjustBrightness(
+        device: SmartDevice,
+        deltaPercent: Int,
+        settings: AppSettings
+    ) {
+        val target = ((device.brightness ?: 50) + deltaPercent).coerceIn(5, 100)
+        if (device.simulated) {
+            transport.setBrightness(device.entityId, target)
+            _devices.value = transport.snapshot()
+            _message.value = "Demo: brightness of \"${device.name}\" set to $target%."
+            return
+        }
+        HomeAssistantDeviceAdapter(settings)
+            .callService("light", "turn_on", device.entityId, mapOf("brightness_pct" to target))
+            .onSuccess {
+                refresh(settings)
+                _message.value = "${device.name}: brightness set to $target%."
+            }
+            .onFailure { error ->
+                _message.value = "Could not set brightness: ${error.message}"
+            }
+    }
+
+    override suspend fun adjustFanSpeed(
+        device: SmartDevice,
+        deltaPercent: Int,
+        settings: AppSettings
+    ) {
+        val target = ((device.fanSpeed ?: 50) + deltaPercent).coerceIn(1, 100)
+        if (device.simulated) {
+            transport.setFanSpeed(device.entityId, target)
+            _devices.value = transport.snapshot()
+            _message.value = "Demo: fan speed of \"${device.name}\" set to $target%."
+            return
+        }
+        HomeAssistantDeviceAdapter(settings)
+            .callService("fan", "set_percentage", device.entityId, mapOf("percentage" to target))
+            .onSuccess {
+                refresh(settings)
+                _message.value = "${device.name}: fan speed set to $target%."
+            }
+            .onFailure { error ->
+                _message.value = "Could not set fan speed: ${error.message}"
+            }
+    }
+
+    override suspend fun adjustTemperature(
+        device: SmartDevice,
+        deltaCelsius: Float,
+        settings: AppSettings
+    ) {
+        val target = ((device.temperature ?: 22f) + deltaCelsius).coerceIn(16f, 30f)
+        if (device.simulated) {
+            transport.setTemperature(device.entityId, target)
+            _devices.value = transport.snapshot()
+            _message.value = "Demo: temperature of \"${device.name}\" set to ${target.toInt()}°C."
+            return
+        }
+        HomeAssistantDeviceAdapter(settings)
+            .callService("climate", "set_temperature", device.entityId, mapOf("temperature" to target))
+            .onSuccess {
+                refresh(settings)
+                _message.value = "${device.name}: temperature set to ${target.toInt()}°C."
+            }
+            .onFailure { error ->
+                _message.value = "Could not set temperature: ${error.message}"
+            }
+    }
+
+    override suspend fun applyPreset(preset: AutomationPreset, settings: AppSettings) {
+        if (usesSimulation(settings)) {
+            val changed = preset.actions.sumOf { action ->
+                transport.applyDomain(action.domain, action.turnOn)
+            }
+            _devices.value = transport.snapshot()
+            _message.value = "Demo: ${preset.label} applied to $changed simulated devices."
+            return
+        }
+        val adapter = HomeAssistantDeviceAdapter(settings)
+        var failures = 0
+        preset.actions.forEach { action ->
+            _devices.value.filter { it.domain == action.domain }.forEach { device ->
+                adapter.callService(
+                    device.domain,
+                    if (action.turnOn) "turn_on" else "turn_off",
+                    device.entityId
+                ).onFailure { failures++ }
+            }
+        }
+        refresh(settings)
+        _message.value = if (failures == 0) {
+            "${preset.label} sent to Home Assistant."
+        } else {
+            "${preset.label}: $failures device(s) could not be reached."
+        }
+    }
+
+    override fun clearMessage() {
         _message.value = null
     }
 }

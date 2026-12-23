@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.Air
@@ -38,6 +37,8 @@ import com.switchcontrol.app.domain.model.AppSettings
 import com.switchcontrol.app.scanner.rememberSwitchScanner
 import com.switchcontrol.app.smarthome.SmartDevice
 import com.switchcontrol.app.smarthome.SmartHomeStatus
+import com.switchcontrol.app.smarthome.automationPresets
+import com.switchcontrol.app.smarthome.groupLabelFor
 import com.switchcontrol.app.ui.components.AccessibleCard
 import com.switchcontrol.app.ui.components.AccessibleTextField
 import com.switchcontrol.app.ui.components.BigControlButton
@@ -70,18 +71,32 @@ fun SmartHomeScreen(
     var demo by remember(settings.smartHomeDemoMode) { mutableStateOf(settings.smartHomeDemoMode) }
     var showConfig by remember { mutableStateOf(false) }
     var pendingDevice by remember { mutableStateOf<SmartDevice?>(null) }
+    var showPresetPicker by remember { mutableStateOf(false) }
+
+    val groups = remember(devices) { devices.groupBy { groupLabelFor(it.domain) } }
+    val orderedDevices = remember(groups) { groups.values.flatten() }
+    val presetIndex = orderedDevices.size
 
     LifecycleResumeEffect(settings.smartHomeUrl, settings.smartHomeToken, settings.smartHomeDemoMode) {
         viewModel.refresh(settings)
         onPauseOrDispose { }
     }
 
+    val scanLabels = remember(orderedDevices) {
+        orderedDevices.map { it.name } + "Automation presets"
+    }
     val scanner = rememberSwitchScanner(
-        itemCount = devices.size,
-        enabled = settings.appScanningEnabled && pendingDevice == null,
+        itemCount = if (orderedDevices.isEmpty()) 0 else scanLabels.size,
+        enabled = settings.appScanningEnabled && pendingDevice == null && !showPresetPicker,
         settings = settings,
-        labels = devices.map { it.name },
-        onSelect = { index -> devices.getOrNull(index)?.let { pendingDevice = it } }
+        labels = scanLabels,
+        onSelect = { index ->
+            if (index == presetIndex) {
+                showPresetPicker = true
+            } else {
+                orderedDevices.getOrNull(index)?.let { pendingDevice = it }
+            }
+        }
     )
 
     ScreenScaffold(title = "Smart home", onBack = onBack) { padding ->
@@ -176,27 +191,51 @@ fun SmartHomeScreen(
                     }
                 }
 
-                item { ScanStatusBar(scanner = scanner, labels = devices.map { it.name }) }
+                item { ScanStatusBar(scanner = scanner, labels = scanLabels) }
 
-                itemsIndexed(devices, key = { _, device -> device.entityId }) { index, device ->
-                    AccessibleCard(
-                        index = index,
-                        scanner = scanner,
-                        title = device.name,
-                        subtitle = buildString {
-                            append(if (device.simulated) "Simulated" else "Home Assistant")
-                            append(" · ")
-                            append(deviceTypeLabel(device.domain))
-                            append(" · ")
-                            append(device.state)
-                        },
-                        icon = iconFor(device),
-                        onClick = { pendingDevice = device },
-                        highlightedColor = if (device.isOn) {
-                            MaterialTheme.colorScheme.secondaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.primaryContainer
+                var deviceIndex = 0
+                groups.forEach { (groupName, groupDevices) ->
+                    item(key = "group_$groupName") {
+                        Text(
+                            text = groupName,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                    }
+                    groupDevices.forEach { device ->
+                        val index = deviceIndex
+                        deviceIndex++
+                        item(key = device.entityId) {
+                            AccessibleCard(
+                                index = index,
+                                scanner = scanner,
+                                title = device.name,
+                                subtitle = buildString {
+                                    append(if (device.simulated) "Simulated" else "Home Assistant")
+                                    append(" · ")
+                                    append(device.stateLabel)
+                                },
+                                icon = iconFor(device),
+                                onClick = { pendingDevice = device },
+                                highlightedColor = if (device.isOn) {
+                                    MaterialTheme.colorScheme.secondaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                }
+                            )
                         }
+                    }
+                }
+
+                item {
+                    AccessibleCard(
+                        index = presetIndex,
+                        scanner = scanner,
+                        title = "Automation presets",
+                        subtitle = automationPresets.joinToString(", ") { it.label },
+                        icon = Icons.Rounded.Home,
+                        onClick = { showPresetPicker = true }
                     )
                 }
             } else {
@@ -293,19 +332,71 @@ fun SmartHomeScreen(
 
     val device = pendingDevice
     if (device != null) {
+        val options = buildList {
+            add("Cancel")
+            add(if (device.isOn) "Turn off" else "Turn on")
+            when (device.domain) {
+                "light" -> {
+                    add("Brighter")
+                    add("Dimmer")
+                }
+
+                "fan" -> {
+                    add("Faster")
+                    add("Slower")
+                }
+
+                "climate" -> {
+                    add("Warmer")
+                    add("Cooler")
+                }
+            }
+        }
         SwitchActionDialog(
-            title = "${if (device.isOn) "Turn off" else "Turn on"} ${device.name}?",
-            message = if (device.simulated) {
-                "Simulated device - no real home is changed."
-            } else {
-                "This is sent to your Home Assistant server."
+            title = device.name,
+            message = buildString {
+                append(deviceTypeLabel(device.domain))
+                append(" · ")
+                append(device.stateLabel)
+                append(if (device.simulated) " · Simulated" else " · Home Assistant")
             },
-            options = listOf("Cancel", if (device.isOn) "Turn off" else "Turn on"),
+            options = options,
             settings = settings,
             onDismiss = { pendingDevice = null },
-            onSelect = { index ->
+            onSelect = { choice ->
                 pendingDevice = null
-                if (index == 1) viewModel.toggle(device, settings)
+                when (choice) {
+                    1 -> viewModel.setPower(device, !device.isOn, settings)
+                    2 -> when (device.domain) {
+                        "light" -> viewModel.adjustBrightness(device, 10, settings)
+                        "fan" -> viewModel.adjustFanSpeed(device, 10, settings)
+                        "climate" -> viewModel.adjustTemperature(device, 1f, settings)
+                    }
+
+                    3 -> when (device.domain) {
+                        "light" -> viewModel.adjustBrightness(device, -10, settings)
+                        "fan" -> viewModel.adjustFanSpeed(device, -10, settings)
+                        "climate" -> viewModel.adjustTemperature(device, -1f, settings)
+                    }
+                }
+            }
+        )
+    }
+
+    if (showPresetPicker) {
+        SwitchActionDialog(
+            title = "Automation presets",
+            message = if (demo) {
+                "Applied to simulated devices only."
+            } else {
+                "Sent to your Home Assistant devices."
+            },
+            options = automationPresets.map { "${it.label} · ${it.description}" } + "Cancel",
+            settings = settings,
+            onDismiss = { showPresetPicker = false },
+            onSelect = { index ->
+                showPresetPicker = false
+                automationPresets.getOrNull(index)?.let { viewModel.applyPreset(it, settings) }
             }
         )
     }
