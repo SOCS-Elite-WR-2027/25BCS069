@@ -2,8 +2,6 @@ package com.switchcontrol.app.input
 
 import android.view.KeyEvent
 import com.switchcontrol.app.domain.model.AppSettings
-import com.switchcontrol.app.domain.model.ScanDefaults
-import com.switchcontrol.app.domain.model.ScanMode
 
 /**
  * Translates raw key events from an external switch into [SwitchCommand]s.
@@ -52,12 +50,7 @@ class SwitchInputHandler(
                     keyLabel = settings.switchKeyLabel
                 )
                 val heldMs = event.eventTime - downTime
-                val isLongPress = heldMs >= ScanDefaults.LONG_PRESS_MS
-                if (settings.scanMode == ScanMode.MANUAL && !isLongPress) {
-                    SwitchInputRouter.emit(SwitchCommand.Next)
-                } else {
-                    SwitchInputRouter.emit(SwitchCommand.Select)
-                }
+                SwitchInputRouter.emit(SwitchPressInterpreter.commandFor(settings.scanMode, heldMs))
                 return true
             }
         }
