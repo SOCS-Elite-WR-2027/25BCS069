@@ -3,6 +3,7 @@ package com.switchcontrol.app.data
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import com.switchcontrol.app.domain.model.AppSettings
+import com.switchcontrol.app.domain.model.ScanDirection
 import com.switchcontrol.app.domain.model.ScanMode
 import com.switchcontrol.app.domain.model.ScanStrategy
 import com.switchcontrol.app.domain.model.SwitchSource
@@ -32,7 +33,9 @@ class SettingsPersistenceTest {
             scanIntervalMs = 3_000L,
             scanMode = ScanMode.MANUAL,
             scanStrategy = ScanStrategy.ROW_COLUMN,
+            scanDirection = ScanDirection.BACKWARD,
             rowColumnColumns = 3,
+            groupSize = 6,
             appScanningEnabled = false,
             highlightColorArgb = 0xFFF59E0B,
             highlightThicknessDp = 6,
@@ -69,6 +72,7 @@ class SettingsPersistenceTest {
             SettingsKeys.SCAN_INTERVAL to 99_999L,
             SettingsKeys.DEBOUNCE_MS to 1,
             SettingsKeys.ROW_COLUMN_COLUMNS to 99,
+            SettingsKeys.GROUP_SIZE to 99,
             SettingsKeys.FONT_SCALE to 5f,
             SettingsKeys.BUTTON_SCALE to 5f,
             SettingsKeys.HIGHLIGHT_THICKNESS to 0
@@ -79,6 +83,7 @@ class SettingsPersistenceTest {
         assertEquals(10_000L, settings.scanIntervalMs)
         assertEquals(150, settings.debounceMs)
         assertEquals(4, settings.rowColumnColumns)
+        assertEquals(8, settings.groupSize)
         assertEquals(1.6f, settings.fontScale, 0.0001f)
         assertEquals(1.4f, settings.buttonScale, 0.0001f)
         assertEquals(1, settings.highlightThicknessDp)
@@ -88,13 +93,15 @@ class SettingsPersistenceTest {
     fun `unknown enum names fall back instead of crashing`() {
         val preferences = mutablePreferencesOf(
             SettingsKeys.THEME_MODE to "NEON",
-            SettingsKeys.SCAN_STRATEGY to "MAGIC"
+            SettingsKeys.SCAN_STRATEGY to "MAGIC",
+            SettingsKeys.SCAN_DIRECTION to "SIDEWAYS"
         )
 
         val settings = preferences.toAppSettings()
 
         assertEquals(ThemeMode.SYSTEM, settings.themeMode)
         assertEquals(ScanStrategy.SEQUENTIAL, settings.scanStrategy)
+        assertEquals(ScanDirection.FORWARD, settings.scanDirection)
     }
 
     @Test

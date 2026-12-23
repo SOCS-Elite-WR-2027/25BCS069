@@ -76,6 +76,12 @@ fun SettingsHubScreen(
         settingsViewModel.update(transform)
     }
 
+    val strategyDetail = when (settings.scanStrategy) {
+        ScanStrategy.SEQUENTIAL -> "single switch"
+        ScanStrategy.ROW_COLUMN -> "${settings.rowColumnColumns} columns"
+        ScanStrategy.GROUP -> "${settings.groupSize} per group"
+    }
+
     val actions = listOf(
         SettingsAction(
             "Switch input",
@@ -94,17 +100,14 @@ fun SettingsHubScreen(
         ) { onNavigate(Route.ScanSpeed) },
         SettingsAction(
             "Scan strategy",
-            "${settings.scanStrategy.label} · ${if (settings.scanStrategy == ScanStrategy.ROW_COLUMN) "${settings.rowColumnColumns} columns" else "single switch"}",
+            "${settings.scanStrategy.label} · $strategyDetail · ${settings.scanDirection.label}",
             Icons.Rounded.Radar
         ) {
             toggle {
-                it.copy(
-                    scanStrategy = if (it.scanStrategy == ScanStrategy.SEQUENTIAL) {
-                        ScanStrategy.ROW_COLUMN
-                    } else {
-                        ScanStrategy.SEQUENTIAL
-                    }
-                )
+                val next = ScanStrategy.entries[
+                    (it.scanStrategy.ordinal + 1) % ScanStrategy.entries.size
+                ]
+                it.copy(scanStrategy = next)
             }
         },
         SettingsAction(
@@ -197,11 +200,14 @@ fun SettingsHubScreen(
             }
             item {
                 Text(
-                    if (settings.scanStrategy == ScanStrategy.ROW_COLUMN) {
-                        "Row-column scanning is on: first pick a row, then an item inside it."
-                    } else {
-                        "Sequential scanning is on: the highlight visits every option in order."
-                    },
+                    when (settings.scanStrategy) {
+                        ScanStrategy.SEQUENTIAL ->
+                            "Sequential scanning: the highlight visits every option in order."
+                        ScanStrategy.ROW_COLUMN ->
+                            "Row-column scanning: first pick a row, then an item inside it."
+                        ScanStrategy.GROUP ->
+                            "Group scanning: first pick a block of options, then an item inside it."
+                    } + " Direction: ${settings.scanDirection.label.lowercase()}.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

@@ -157,12 +157,96 @@ class RowColumnScanEngine(itemCount: Int, columns: Int = 2) : ScanSequence {
     }
 }
 
+/**
+ * Group scanning: walks blocks of related options first, then the items inside
+ * the chosen block. Groups are consecutive chunks of [groupSize], which keeps
+ * the algorithm reusable for any flat list of elements; screens with semantic
+ * containers still get the benefit of fewer presses on long lists.
+ */
+class GroupScanEngine(itemCount: Int, groupSize: Int = 4) : ScanSequence {
+
+    private val groupSize: Int = groupSize.coerceAtLeast(1)
+    private var groups: List<IntRange> = buildGroups(itemCount)
+
+    override var itemCount: Int = itemCount.coerceAtLeast(0)
+        private set
+
+    private var phase: ScanPhase = ScanPhase.ROW
+    private var group: Int = 0
+    private var item: Int = 0
+
+    private fun buildGroups(count: Int): List<IntRange> =
+        (0 until count).chunked(this.groupSize).map { chunk -> chunk.first()..chunk.last() }
+
+    private fun currentGroup(): IntRange? = groups.getOrNull(group)
+
+    override fun highlight(): ScanHighlight {
+        val range = currentGroup() ?: return ScanHighlight(phase = phase)
+        return when (phase) {
+            ScanPhase.ROW -> ScanHighlight(range.toSet(), ScanPhase.ROW, group, -1)
+            ScanPhase.COLUMN -> {
+                val index = range.first + item.coerceIn(0, range.count() - 1)
+                ScanHighlight(setOf(index), ScanPhase.COLUMN, group, item)
+            }
+            ScanPhase.ITEM -> ScanHighlight(setOf(range.first), ScanPhase.ITEM, group)
+        }
+    }
+
+    override fun next() {
+        val range = currentGroup() ?: return
+        when (phase) {
+            ScanPhase.ROW -> group = (group + 1) % groups.size
+            ScanPhase.COLUMN -> item = (item + 1) % range.count()
+            ScanPhase.ITEM -> Unit
+        }
+    }
+
+    override fun previous() {
+        val range = currentGroup() ?: return
+        when (phase) {
+            ScanPhase.ROW -> group = (group - 1 + groups.size) % groups.size
+            ScanPhase.COLUMN -> item = (item - 1 + range.count()) % range.count()
+            ScanPhase.ITEM -> Unit
+        }
+    }
+
+    override fun select(): Int? {
+        val range = currentGroup() ?: return null
+        return when (phase) {
+            ScanPhase.ROW -> {
+                phase = ScanPhase.COLUMN
+                item = 0
+                null
+            }
+            ScanPhase.COLUMN -> range.first + item.coerceIn(0, range.count() - 1)
+            ScanPhase.ITEM -> range.first
+        }
+    }
+
+    override fun reset() {
+        phase = ScanPhase.ROW
+        group = 0
+        item = 0
+    }
+
+    override fun resize(newCount: Int) {
+        itemCount = newCount.coerceAtLeast(0)
+        groups = buildGroups(itemCount)
+        group = if (groups.isEmpty()) 0 else group.coerceIn(0, groups.lastIndex)
+        val range = currentGroup()
+        item = if (range == null) 0 else item.coerceIn(0, range.count() - 1)
+        if (phase == ScanPhase.COLUMN && range == null) phase = ScanPhase.ROW
+    }
+}
+
 /** Builds the sequence matching the user's configured strategy. */
 fun createScanSequence(
     strategy: ScanStrategy,
     itemCount: Int,
-    columns: Int
+    columns: Int,
+    groupSize: Int = 4
 ): ScanSequence = when (strategy) {
     ScanStrategy.SEQUENTIAL -> SequentialScanEngine(itemCount)
     ScanStrategy.ROW_COLUMN -> RowColumnScanEngine(itemCount, columns)
+    ScanStrategy.GROUP -> GroupScanEngine(itemCount, groupSize)
 }

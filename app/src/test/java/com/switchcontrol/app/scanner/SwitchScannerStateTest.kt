@@ -1,6 +1,7 @@
 package com.switchcontrol.app.scanner
 
 import com.switchcontrol.app.domain.model.AppSettings
+import com.switchcontrol.app.domain.model.ScanDirection
 import com.switchcontrol.app.domain.model.ScanMode
 import com.switchcontrol.app.domain.model.ScanStrategy
 import org.junit.Assert.assertEquals
@@ -92,6 +93,24 @@ class SwitchScannerStateTest {
         assertNull(state.select()) // first press locks the row
         assertEquals(ScanPhase.COLUMN, state.highlight.phase)
         assertEquals(0, state.select()) // second press selects the item
+    }
+
+    @Test
+    fun `configure applies scanning direction and group size`() {
+        val state = SwitchScannerState()
+        state.configure(
+            6,
+            settings.copy(
+                scanStrategy = ScanStrategy.GROUP,
+                scanDirection = ScanDirection.BACKWARD,
+                groupSize = 3
+            ),
+            isEnabled = true
+        )
+
+        assertEquals(ScanDirection.BACKWARD, state.direction)
+        assertEquals(ScanPhase.ROW, state.highlight.phase)
+        assertEquals(setOf(0, 1, 2), state.highlight.itemIndices)
     }
 
     @Test

@@ -10,7 +10,9 @@ data class AppSettings(
     val scanIntervalMs: Long = ScanDefaults.DEFAULT_INTERVAL_MS,
     val scanMode: ScanMode = ScanMode.AUTO,
     val scanStrategy: ScanStrategy = ScanStrategy.SEQUENTIAL,
+    val scanDirection: ScanDirection = ScanDirection.FORWARD,
     val rowColumnColumns: Int = 2,
+    val groupSize: Int = 4,
     val appScanningEnabled: Boolean = true,
 
     // Highlight & feedback

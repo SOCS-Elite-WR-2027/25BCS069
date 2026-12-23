@@ -8,7 +8,14 @@ enum class ScanMode { AUTO, MANUAL }
 /** How the scanner walks a set of options. */
 enum class ScanStrategy(val label: String) {
     SEQUENTIAL("One by one"),
-    ROW_COLUMN("Row then item")
+    ROW_COLUMN("Row then item"),
+    GROUP("Group then item")
+}
+
+/** Direction the highlight travels while scanning. */
+enum class ScanDirection(val label: String) {
+    FORWARD("Forward"),
+    BACKWARD("Backward")
 }
 
 /** Runtime state of the scanning engine. */
@@ -92,4 +99,7 @@ object ScanDefaults {
 
     const val MIN_BUTTON_SCALE: Float = 0.85f
     const val MAX_BUTTON_SCALE: Float = 1.4f
+
+    const val MIN_GROUP_SIZE: Int = 2
+    const val MAX_GROUP_SIZE: Int = 8
 }

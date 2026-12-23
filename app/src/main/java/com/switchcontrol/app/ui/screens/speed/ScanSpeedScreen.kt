@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.switchcontrol.app.domain.model.AppSettings
 import com.switchcontrol.app.domain.model.ScanDefaults
+import com.switchcontrol.app.domain.model.ScanDirection
 import com.switchcontrol.app.domain.model.ScanStrategy
 import com.switchcontrol.app.ui.components.BigControlButton
 import com.switchcontrol.app.ui.components.ScreenScaffold
@@ -49,10 +50,14 @@ fun ScanSpeedScreen(
 ) {
     var previewIndex by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(settings.scanIntervalMs) {
+    LaunchedEffect(settings.scanIntervalMs, settings.scanDirection) {
         while (true) {
             delay(settings.scanIntervalMs)
-            previewIndex = (previewIndex + 1) % 4
+            previewIndex = if (settings.scanDirection == ScanDirection.BACKWARD) {
+                (previewIndex - 1 + 4) % 4
+            } else {
+                (previewIndex + 1) % 4
+            }
         }
     }
 
@@ -142,27 +147,61 @@ fun ScanSpeedScreen(
                 )
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    if (settings.scanStrategy == ScanStrategy.ROW_COLUMN) {
-                        "Row then item: the scanner first highlights a whole row. One press locks it, the next press picks an item. Best for grids."
-                    } else {
-                        "One by one: every option is highlighted in order. Simple and predictable."
+                    when (settings.scanStrategy) {
+                        ScanStrategy.SEQUENTIAL ->
+                            "One by one: every option is highlighted in order. Simple and predictable."
+
+                        ScanStrategy.ROW_COLUMN ->
+                            "Row then item: the scanner first highlights a whole row. One press locks it, the next press picks an item. Best for grids."
+
+                        ScanStrategy.GROUP ->
+                            "Group then item: related options are highlighted as a block first, then a press picks inside the block. Fewer presses on long lists."
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                if (settings.scanStrategy == ScanStrategy.ROW_COLUMN) {
-                    Spacer(Modifier.height(12.dp))
-                    SettingSlider(
-                        title = "Columns",
-                        valueLabel = "${settings.rowColumnColumns}",
-                        value = settings.rowColumnColumns.toFloat(),
-                        onValueChange = { value ->
-                            settingsViewModel.update { it.copy(rowColumnColumns = value.toInt()) }
-                        },
-                        valueRange = 1f..4f,
-                        steps = 2
-                    )
+                when (settings.scanStrategy) {
+                    ScanStrategy.ROW_COLUMN -> {
+                        Spacer(Modifier.height(12.dp))
+                        SettingSlider(
+                            title = "Columns",
+                            valueLabel = "${settings.rowColumnColumns}",
+                            value = settings.rowColumnColumns.toFloat(),
+                            onValueChange = { value ->
+                                settingsViewModel.update { it.copy(rowColumnColumns = value.toInt()) }
+                            },
+                            valueRange = 1f..4f,
+                            steps = 2
+                        )
+                    }
+
+                    ScanStrategy.GROUP -> {
+                        Spacer(Modifier.height(12.dp))
+                        SettingSlider(
+                            title = "Items per group",
+                            valueLabel = "${settings.groupSize}",
+                            value = settings.groupSize.toFloat(),
+                            onValueChange = { value ->
+                                settingsViewModel.update { it.copy(groupSize = value.toInt()) }
+                            },
+                            valueRange = ScanDefaults.MIN_GROUP_SIZE.toFloat()..ScanDefaults.MAX_GROUP_SIZE.toFloat(),
+                            steps = ScanDefaults.MAX_GROUP_SIZE - ScanDefaults.MIN_GROUP_SIZE - 1
+                        )
+                    }
+
+                    ScanStrategy.SEQUENTIAL -> Unit
                 }
+                Spacer(Modifier.height(14.dp))
+                Text("Direction", style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.height(6.dp))
+                SegmentedChoice(
+                    options = ScanDirection.entries.toList(),
+                    selected = settings.scanDirection,
+                    onSelect = { direction ->
+                        settingsViewModel.update { it.copy(scanDirection = direction) }
+                    },
+                    label = { it.label }
+                )
             }
 
             SectionCard(title = "Mode") {

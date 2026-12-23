@@ -51,4 +51,28 @@ class ScanEngineTest {
         val selected = scanner.select()
         assertEquals(before.itemIndices.first(), selected)
     }
+
+    @Test
+    fun `group scan locks a group before selecting an item`() {
+        val scanner = GroupScanEngine(itemCount = 5, groupSize = 2)
+        assertEquals(setOf(0, 1), scanner.highlight().itemIndices)
+        assertEquals(ScanPhase.ROW, scanner.highlight().phase)
+
+        assertNull(scanner.select()) // first press locks the group
+
+        assertEquals(ScanPhase.COLUMN, scanner.highlight().phase)
+        assertEquals(setOf(0), scanner.highlight().itemIndices)
+
+        scanner.next()
+        assertEquals(1, scanner.select())
+    }
+
+    @Test
+    fun `group scan wraps between groups`() {
+        val scanner = GroupScanEngine(itemCount = 4, groupSize = 2)
+        scanner.next()
+        assertEquals(setOf(2, 3), scanner.highlight().itemIndices)
+        scanner.next()
+        assertEquals(setOf(0, 1), scanner.highlight().itemIndices)
+    }
 }

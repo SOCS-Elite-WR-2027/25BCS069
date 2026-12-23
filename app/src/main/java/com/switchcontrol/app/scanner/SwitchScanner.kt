@@ -13,6 +13,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.switchcontrol.app.domain.model.AppSettings
+import com.switchcontrol.app.domain.model.ScanDirection
 import com.switchcontrol.app.domain.model.ScanMode
 import com.switchcontrol.app.domain.model.ScanStrategy
 import com.switchcontrol.app.input.SwitchCommand
@@ -32,12 +33,15 @@ class SwitchScannerState internal constructor() {
     private var sequence: ScanSequence = createScanSequence(ScanStrategy.SEQUENTIAL, 0, 2)
     private var strategy: ScanStrategy = ScanStrategy.SEQUENTIAL
     private var columns: Int = 2
+    private var groupSize: Int = 4
 
     var itemCount by mutableIntStateOf(0)
         private set
     var intervalMs by mutableLongStateOf(2_000L)
         private set
     var autoMode by mutableStateOf(true)
+        private set
+    var direction by mutableStateOf(ScanDirection.FORWARD)
         private set
     var paused by mutableStateOf(false)
         private set
@@ -52,14 +56,17 @@ class SwitchScannerState internal constructor() {
         enabled = isEnabled
         intervalMs = settings.scanIntervalMs
         autoMode = settings.scanMode == ScanMode.AUTO
+        direction = settings.scanDirection
         val layoutChanged = count != itemCount ||
             settings.scanStrategy != strategy ||
-            settings.rowColumnColumns != columns
+            settings.rowColumnColumns != columns ||
+            settings.groupSize != groupSize
         if (layoutChanged) {
             strategy = settings.scanStrategy
             columns = settings.rowColumnColumns
+            groupSize = settings.groupSize
             itemCount = count
-            sequence = createScanSequence(strategy, count, columns)
+            sequence = createScanSequence(strategy, count, columns, groupSize)
             highlight = sequence.highlight()
         }
     }
@@ -140,14 +147,21 @@ fun rememberSwitchScanner(
     }
 
     // Automatic timer. Restarts when speed, pause state or mode changes.
-    LaunchedEffect(state.enabled, state.paused, state.autoMode, state.intervalMs, state.itemCount) {
+    LaunchedEffect(
+        state.enabled,
+        state.paused,
+        state.autoMode,
+        state.intervalMs,
+        state.itemCount,
+        state.direction
+    ) {
         if (!state.enabled || state.paused || !state.autoMode) return@LaunchedEffect
         while (true) {
             delay(state.intervalMs)
             // Only the screen in front advances, so a transition never runs
             // two scanning timers with audible feedback at the same time.
             if (!SwitchInputRouter.isActiveScanner(state)) continue
-            state.next()
+            if (state.direction == ScanDirection.BACKWARD) state.previous() else state.next()
             feedback.tick(latestSettings)
         }
     }

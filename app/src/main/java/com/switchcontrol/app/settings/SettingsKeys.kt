@@ -24,7 +24,9 @@ object SettingsKeys {
     val SCAN_INTERVAL = longPreferencesKey("scan_interval_ms")
     val SCAN_MODE = stringPreferencesKey("scan_mode")
     val SCAN_STRATEGY = stringPreferencesKey("scan_strategy")
+    val SCAN_DIRECTION = stringPreferencesKey("scan_direction")
     val ROW_COLUMN_COLUMNS = intPreferencesKey("row_column_columns")
+    val GROUP_SIZE = intPreferencesKey("group_size")
     val APP_SCANNING_ENABLED = booleanPreferencesKey("app_scanning_enabled")
     val HIGHLIGHT_COLOR = longPreferencesKey("highlight_color")
     val HIGHLIGHT_THICKNESS = intPreferencesKey("highlight_thickness")
@@ -62,8 +64,11 @@ fun Preferences.toAppSettings(): AppSettings {
             .coerceIn(ScanDefaults.MIN_INTERVAL_MS, ScanDefaults.MAX_INTERVAL_MS),
         scanMode = enumOrDefault(SettingsKeys.SCAN_MODE, defaults.scanMode),
         scanStrategy = enumOrDefault(SettingsKeys.SCAN_STRATEGY, defaults.scanStrategy),
+        scanDirection = enumOrDefault(SettingsKeys.SCAN_DIRECTION, defaults.scanDirection),
         rowColumnColumns = (this[SettingsKeys.ROW_COLUMN_COLUMNS] ?: defaults.rowColumnColumns)
             .coerceIn(1, 4),
+        groupSize = (this[SettingsKeys.GROUP_SIZE] ?: defaults.groupSize)
+            .coerceIn(ScanDefaults.MIN_GROUP_SIZE, ScanDefaults.MAX_GROUP_SIZE),
         appScanningEnabled = this[SettingsKeys.APP_SCANNING_ENABLED] ?: defaults.appScanningEnabled,
         highlightColorArgb = this[SettingsKeys.HIGHLIGHT_COLOR] ?: defaults.highlightColorArgb,
         highlightThicknessDp = (this[SettingsKeys.HIGHLIGHT_THICKNESS] ?: defaults.highlightThicknessDp)
@@ -98,7 +103,9 @@ fun MutablePreferences.writeAppSettings(settings: AppSettings) {
     this[SettingsKeys.SCAN_INTERVAL] = settings.scanIntervalMs
     this[SettingsKeys.SCAN_MODE] = settings.scanMode.name
     this[SettingsKeys.SCAN_STRATEGY] = settings.scanStrategy.name
+    this[SettingsKeys.SCAN_DIRECTION] = settings.scanDirection.name
     this[SettingsKeys.ROW_COLUMN_COLUMNS] = settings.rowColumnColumns
+    this[SettingsKeys.GROUP_SIZE] = settings.groupSize
     this[SettingsKeys.APP_SCANNING_ENABLED] = settings.appScanningEnabled
     this[SettingsKeys.HIGHLIGHT_COLOR] = settings.highlightColorArgb
     this[SettingsKeys.HIGHLIGHT_THICKNESS] = settings.highlightThicknessDp
