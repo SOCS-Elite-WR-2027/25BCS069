@@ -33,6 +33,10 @@ sealed interface SendResult {
 
     /** The user's own messaging app was opened because SwitchControl cannot send. */
     data object OpenedMessagingApp : SendResult
+
+    /** Demo mode: kept on this device only, nothing was transmitted. */
+    data object StoredLocally : SendResult
+
     data class Failed(val message: String) : SendResult
 }
 

@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,8 +19,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ContactPhone
+import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,14 +32,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.switchcontrol.app.calls.Contact
+import com.switchcontrol.app.calls.ContactsRepository
 import com.switchcontrol.app.domain.model.AppSettings
-import com.switchcontrol.app.messages.SmsThread
+import com.switchcontrol.app.messages.Conversation
 import com.switchcontrol.app.scanner.rememberSwitchScanner
 import com.switchcontrol.app.ui.components.AccessibleCard
 import com.switchcontrol.app.ui.components.AccessibleTextField
@@ -55,7 +58,6 @@ fun MessagesScreen(
     settings: AppSettings,
     onBack: () -> Unit
 ) {
-    val context = LocalContext.current
     val viewModel: MessagesViewModel = viewModel()
     val contactsViewModel: ContactsViewModel = viewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -63,6 +65,7 @@ fun MessagesScreen(
 
     var showPicker by remember { mutableStateOf(false) }
     var showConfirm by remember { mutableStateOf(false) }
+    var keyboardOpen by remember { mutableStateOf(false) }
 
     val contactsPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -79,37 +82,51 @@ fun MessagesScreen(
         onPauseOrDispose { }
     }
 
-    val actions = remember(viewModel.presets) {
+    val presetCount = viewModel.presets.size
+    val recipientIndex = 0
+    val keyboardIndex = 1 + presetCount
+    val sendIndex = keyboardIndex + 1
+    val demoIndex = sendIndex + 1
+
+    val actions = remember(viewModel.presets, state.demoMode) {
         buildList {
             add("Choose recipient")
             viewModel.presets.forEach { add(it) }
+            add("Type with keyboard")
             add("Send message")
+            add(if (state.demoMode) "Demo messaging: on" else "Demo messaging: off")
         }
     }
 
     val scanner = rememberSwitchScanner(
         itemCount = actions.size,
-        enabled = settings.appScanningEnabled && !showPicker && !showConfirm,
+        enabled = settings.appScanningEnabled && !showPicker && !showConfirm && !keyboardOpen,
         settings = settings,
         labels = actions,
         onSelect = { index ->
-            when {
-                index == 0 -> {
-                    if (contactsState.permissionGranted) showPicker = true
-                }
-
-                index in 1..viewModel.presets.size -> viewModel.setText(viewModel.presets[index - 1])
-
-                index == actions.lastIndex -> {
+            when (index) {
+                recipientIndex -> if (contactsState.permissionGranted) showPicker = true
+                in 1..presetCount -> viewModel.setText(viewModel.presets[index - 1])
+                keyboardIndex -> keyboardOpen = true
+                sendIndex -> {
                     if (state.recipientNumber.isBlank()) {
                         if (contactsState.permissionGranted) showPicker = true
                     } else {
                         showConfirm = true
                     }
                 }
+                demoIndex -> viewModel.setDemoMode(!state.demoMode)
             }
         }
     )
+
+    fun sendMessage() {
+        if (state.recipientNumber.isBlank()) {
+            if (contactsState.permissionGranted) showPicker = true
+        } else {
+            showConfirm = true
+        }
+    }
 
     ScreenScaffold(title = "Messages", onBack = onBack) { padding ->
         LazyColumn(
@@ -125,7 +142,7 @@ fun MessagesScreen(
 
             item {
                 AccessibleCard(
-                    index = 0,
+                    index = recipientIndex,
                     scanner = scanner,
                     title = "Recipient",
                     subtitle = when {
@@ -158,7 +175,7 @@ fun MessagesScreen(
                                 modifier = Modifier.weight(1f)
                             )
                         }
-                        if (!ServiceLocator.messagesRepository.canSendSms()) {
+                        if (!state.demoMode && !ServiceLocator.messagesRepository.canSendSms()) {
                             BigControlButton(
                                 label = "Allow SMS",
                                 onClick = { smsPermission.launch(Manifest.permission.SEND_SMS) },
@@ -196,19 +213,35 @@ fun MessagesScreen(
 
             item {
                 LargeActionButton(
-                    index = actions.lastIndex,
+                    index = keyboardIndex,
+                    scanner = scanner,
+                    label = "Type with keyboard",
+                    subtitle = "Scan-friendly A-Z keyboard",
+                    icon = Icons.Rounded.Keyboard,
+                    onClick = { keyboardOpen = true }
+                )
+            }
+
+            item {
+                LargeActionButton(
+                    index = sendIndex,
                     scanner = scanner,
                     label = if (state.sending) "Sending…" else "Send message",
                     subtitle = "Asks for confirmation first",
                     icon = Icons.Rounded.Send,
                     enabled = !state.sending,
-                    onClick = {
-                        if (state.recipientNumber.isBlank()) {
-                            if (contactsState.permissionGranted) showPicker = true
-                        } else {
-                            showConfirm = true
-                        }
-                    }
+                    onClick = ::sendMessage
+                )
+            }
+
+            item {
+                AccessibleCard(
+                    index = demoIndex,
+                    scanner = scanner,
+                    title = if (state.demoMode) "Demo messaging: on" else "Demo messaging: off",
+                    subtitle = "Local demo conversations; nothing is sent",
+                    icon = Icons.Rounded.Chat,
+                    onClick = { viewModel.setDemoMode(!state.demoMode) }
                 )
             }
 
@@ -229,36 +262,65 @@ fun MessagesScreen(
 
             item {
                 SectionCard(
-                    title = "Recent conversations",
-                    subtitle = "Reads received SMS when allowed",
+                    title = "Conversations",
+                    subtitle = if (state.demoMode) "Local demo conversations"
+                    else "Reads received SMS when allowed",
                     icon = Icons.Rounded.Chat
                 ) {
                     if (state.loadingThreads) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            CircularProgressIndicator(modifier = Modifier.height(20.dp).width(20.dp), strokeWidth = 2.dp)
+                            CircularProgressIndicator(
+                                modifier = Modifier.height(20.dp).width(20.dp),
+                                strokeWidth = 2.dp
+                            )
                             Spacer(Modifier.width(10.dp))
                             Text("Reading messages…", style = MaterialTheme.typography.bodySmall)
                         }
-                    } else if (state.threads.isEmpty()) {
-                        BigControlButton(
-                            label = "Show recent conversations",
-                            onClick = { readSmsPermission.launch(Manifest.permission.READ_SMS) },
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                            contentColor = MaterialTheme.colorScheme.onSurface
-                        )
-                    } else {
-                        state.threads.take(5).forEach { thread ->
-                            val contact = contactsState.contacts.firstOrNull {
-                                com.switchcontrol.app.calls.ContactsRepository.normalizeNumber(it.number) ==
-                                    com.switchcontrol.app.calls.ContactsRepository.normalizeNumber(thread.address)
-                            }
-                            ThreadRow(
-                                thread = thread,
-                                contact = contact,
-                                onClick = {
-                                    viewModel.setRecipient(thread.address, contact?.name.orEmpty())
-                                }
+                    } else if (state.conversations.isEmpty()) {
+                        if (state.demoMode) {
+                            Text(
+                                "No demo conversations yet. Send a message to start one.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                        } else {
+                            BigControlButton(
+                                label = "Show recent conversations",
+                                onClick = { readSmsPermission.launch(Manifest.permission.READ_SMS) },
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                contentColor = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    } else {
+                        state.conversations.take(5).forEach { conversation ->
+                            val contact = contactsState.contacts.firstOrNull {
+                                ContactsRepository.normalizeNumber(it.number) ==
+                                    ContactsRepository.normalizeNumber(conversation.address)
+                            }
+                            ConversationRow(
+                                conversation = conversation,
+                                contact = contact,
+                                onClick = { viewModel.openConversation(conversation) }
+                            )
+                        }
+                    }
+                }
+            }
+
+            val open = state.openConversation
+            if (open != null) {
+                item {
+                    SectionCard(
+                        title = "Conversation history",
+                        subtitle = open.displayName ?: open.address,
+                        icon = Icons.Rounded.Chat
+                    ) {
+                        open.messages.forEach { message ->
+                            Text(
+                                text = (if (message.fromMe) "You: " else "Them: ") + message.body,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            Spacer(Modifier.height(6.dp))
                         }
                     }
                 }
@@ -266,7 +328,7 @@ fun MessagesScreen(
 
             item {
                 Text(
-                    "Sending uses Android's SMS APIs and only reports success when the network accepts the message. Without the SMS permission your messaging app is opened instead.",
+                    "Sending uses Android's SMS APIs and only reports success when the network accepts the message. Without the SMS permission your messaging app is opened instead. Demo mode never leaves this device.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -306,10 +368,23 @@ fun MessagesScreen(
             }
         )
     }
+
+    if (keyboardOpen) {
+        MessageKeyboardDialog(
+            settings = settings,
+            text = state.text,
+            onTextChange = { viewModel.setText(it) },
+            onDismiss = { keyboardOpen = false }
+        )
+    }
 }
 
 @Composable
-private fun ThreadRow(thread: SmsThread, contact: Contact?, onClick: () -> Unit) {
+private fun ConversationRow(
+    conversation: Conversation,
+    contact: Contact?,
+    onClick: () -> Unit
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -317,20 +392,28 @@ private fun ThreadRow(thread: SmsThread, contact: Contact?, onClick: () -> Unit)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        androidx.compose.material3.Icon(
+        Icon(
             Icons.Rounded.Chat,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.primary
         )
         Spacer(Modifier.width(12.dp))
-        androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
-            Text(contact?.name ?: thread.address, style = MaterialTheme.typography.titleSmall)
+        Column(Modifier.weight(1f)) {
             Text(
-                thread.lastMessage,
+                contact?.name ?: conversation.displayName ?: conversation.address,
+                style = MaterialTheme.typography.titleSmall
+            )
+            Text(
+                conversation.lastMessage,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1
             )
         }
+        Text(
+            "${conversation.messages.size}",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }

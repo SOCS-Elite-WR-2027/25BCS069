@@ -249,6 +249,7 @@ fun EmergencyScreen(
                         resultMessage = when (val result = messages.send(settings.emergencyContactNumber, EMERGENCY_MESSAGE)) {
                             SendResult.Submitted -> "Emergency message submitted to the mobile network."
                             SendResult.OpenedMessagingApp -> "Your messaging app opened with the message ready."
+                            SendResult.StoredLocally -> "Saved on this device only. Nothing was sent."
                             is SendResult.Failed -> result.message
                         }
                     }
