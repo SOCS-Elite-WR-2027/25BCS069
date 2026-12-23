@@ -16,7 +16,6 @@ SwitchControl asks only for what a feature actually uses, and every feature has 
 | `CALL_PHONE` | 29+ | "Allow one-press calling" button on Calls/Emergency | Start a call directly | `ACTION_DIAL` opens the dialer |
 | `READ_CONTACTS` | 29+ | Calls or Messages screen | Show contacts as large cards | Type a phone number manually |
 | `SEND_SMS` | 29+ | "Allow SMS" button on Messages | Send a message with `SmsManager` | The user's messaging app opens with the text |
-| `READ_SMS` | 29+ | "Show recent conversations" | List recent inbox threads | Compose and send still work |
 | `POST_NOTIFICATIONS` | 33+ | Accessibility setup | Show the ongoing scan controls | Foreground service still runs, notification may be hidden |
 | `VIBRATE` | 29+ | Automatic | Haptic feedback | No vibration |
 | `INTERNET` | 29+ | Automatic | Home Assistant REST calls | Smart home stays in demo mode |
@@ -31,7 +30,7 @@ SwitchControl asks only for what a feature actually uses, and every feature has 
 
 ## Store policy notes
 
-Google Play restricts `SMS` and `Contacts` permissions to apps whose core functionality needs them. A single-switch accessibility app qualifies as an accessibility use case, but distribution may require declaring the use in the Play Console. `READ_SMS` in particular may only be granted to the default SMS handler on some Android versions; SwitchControl degrades gracefully.
+Google Play restricts `SMS` and `Contacts` permissions to apps whose core functionality needs them. A single-switch accessibility app qualifies as an accessibility use case, but distribution may require declaring the use in the Play Console. `READ_SMS` is not requested: reading the inbox is optional, heavily restricted, and demo conversations cover the same interface.
 
 ## Hardware permissions
 

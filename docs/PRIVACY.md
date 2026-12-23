@@ -17,8 +17,8 @@ All preferences live in the app's private DataStore
 - The optional Home Assistant address and long-lived token, only if you enter
   them.
 
-No message content is stored by SwitchControl itself. The system SMS database
-remains Android's own store, and demo messages live in memory only.
+No message content is stored by SwitchControl itself. It does not read the SMS
+inbox, and demo messages live in memory only.
 
 ## What leaves the device
 

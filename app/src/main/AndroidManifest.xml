@@ -8,9 +8,10 @@
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
 
-    <!-- Sending and (optionally) reading text messages. -->
+    <!-- Sending text messages. Reading the SMS inbox is deliberately not
+         requested: it is optional, heavily restricted by Google Play, and
+         demo conversations cover the same UI. -->
     <uses-permission android:name="android.permission.SEND_SMS" />
-    <uses-permission android:name="android.permission.READ_SMS" />
 
     <!-- Foreground scanning notification and haptics. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />

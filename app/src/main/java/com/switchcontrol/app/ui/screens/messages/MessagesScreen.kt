@@ -76,10 +76,6 @@ fun MessagesScreen(
     val smsPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { }
-    val readSmsPermission = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted -> if (granted) viewModel.loadThreads() }
-
     LifecycleResumeEffect(Unit) {
         contactsViewModel.refresh()
         onPauseOrDispose { }
@@ -349,11 +345,10 @@ fun MessagesScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         } else {
-                            BigControlButton(
-                                label = "Show recent conversations",
-                                onClick = { readSmsPermission.launch(Manifest.permission.READ_SMS) },
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                contentColor = MaterialTheme.colorScheme.onSurface
+                            Text(
+                                "SMS history is not requested: reading the inbox is restricted and optional. Turn on Demo messaging above to explore conversations.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     } else {

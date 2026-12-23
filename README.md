@@ -110,7 +110,9 @@ Every external action reports what actually happened:
 ```
 
 The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
-The unsigned release APK is written to `app/build/outputs/apk/release/`.
+The minified release APK is written to `app/build/outputs/apk/release/app-release.apk`.
+Release signing reads a local, untracked `keystore.properties`; without it the
+release APK is unsigned.
 
 Install it:
 
@@ -140,7 +142,6 @@ See [docs/PERMISSIONS.md](docs/PERMISSIONS.md) for the full table. Summary:
 | `CALL_PHONE` | One-press calls | Dialer opens |
 | `READ_CONTACTS` | Contact cards | Type a number manually |
 | `SEND_SMS` | Sending messages | Messaging app opens |
-| `READ_SMS` | Recent conversations (optional) | Sending still works |
 | `POST_NOTIFICATIONS` | Scanning controls notification | Service still runs |
 | `INTERNET` | Home Assistant only | Smart home stays in demo mode |
 | `VIBRATE` | Haptic feedback | No vibration |
