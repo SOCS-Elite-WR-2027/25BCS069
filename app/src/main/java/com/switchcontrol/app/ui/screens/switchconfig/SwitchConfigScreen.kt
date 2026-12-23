@@ -24,6 +24,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -48,8 +49,10 @@ import com.switchcontrol.app.domain.model.AppSettings
 import com.switchcontrol.app.domain.model.ScanDefaults
 import com.switchcontrol.app.domain.model.ScanMode
 import com.switchcontrol.app.domain.model.SwitchSource
+import com.switchcontrol.app.input.AssistiveInputSource
 import com.switchcontrol.app.input.ExternalInputMonitor
 import com.switchcontrol.app.input.InputSourceRegistry
+import com.switchcontrol.app.input.SwitchCommand
 import com.switchcontrol.app.input.SwitchInputGate
 import com.switchcontrol.app.input.SwitchInputRouter
 import com.switchcontrol.app.input.SwitchKeys
@@ -58,6 +61,7 @@ import com.switchcontrol.app.ui.components.ScreenScaffold
 import com.switchcontrol.app.ui.components.SectionCard
 import com.switchcontrol.app.ui.components.SegmentedChoice
 import com.switchcontrol.app.ui.components.SettingSlider
+import com.switchcontrol.app.ui.components.StatusChip
 import com.switchcontrol.app.ui.settings.SettingsViewModel
 import kotlinx.coroutines.delay
 
@@ -72,6 +76,7 @@ fun SwitchConfigScreen(
     val monitor = remember(context) { ExternalInputMonitor(context) }
     val devices by monitor.devices.collectAsStateWithLifecycle()
     val lastInput by SwitchInputRouter.lastInput.collectAsStateWithLifecycle()
+    val adapters = InputSourceRegistry.all()
 
     var listening by remember { mutableStateOf(false) }
 
@@ -280,6 +285,28 @@ fun SwitchConfigScreen(
             }
 
             SectionCard(
+                title = "Input adapters",
+                subtitle = if (adapters.isEmpty()) "None registered" else "${adapters.size} available",
+                icon = Icons.Rounded.Gamepad
+            ) {
+                if (adapters.isEmpty()) {
+                    Text(
+                        "No vendor input adapters are registered. Breath and head-tap sensors need compatible hardware and drivers; the phone cannot sense them by itself.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    adapters.forEach { adapter -> InputAdapterRow(adapter) }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Unsupported adapters stay visible so you can see what is missing. Nothing here claims to talk to hardware that is not connected.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            SectionCard(
                 title = "Connected input devices",
                 subtitle = if (devices.isEmpty()) "None detected" else "${devices.size} detected",
                 icon = Icons.Rounded.Gamepad
@@ -309,6 +336,100 @@ fun SwitchConfigScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * One registered input adapter with its honest connection state, the reason it
+ * is unavailable, and (for simulated adapters only) test activation buttons.
+ * Calibration is shown but disabled until real sensor hardware is present.
+ */
+@Composable
+private fun InputAdapterRow(adapter: AssistiveInputSource) {
+    val connected by adapter.isConnected.collectAsStateWithLifecycle()
+    var lastCommand by remember(adapter.id) { mutableStateOf<String?>(null) }
+
+    DisposableEffect(adapter.id) {
+        adapter.start { command ->
+            lastCommand = when (command) {
+                SwitchCommand.Select -> "Select"
+                SwitchCommand.Next -> "Next"
+                SwitchCommand.Previous -> "Previous"
+            }
+        }
+        onDispose { adapter.stop() }
+    }
+
+    val simulated = adapter.support.simulated
+    val statusText = when {
+        simulated && connected -> "Simulated · active"
+        simulated -> "Simulated"
+        !adapter.support.supported -> "Not supported"
+        connected -> "Connected"
+        else -> "Not connected"
+    }
+    val statusContainer = when {
+        simulated -> MaterialTheme.colorScheme.tertiaryContainer
+        !adapter.support.supported -> MaterialTheme.colorScheme.errorContainer
+        connected -> MaterialTheme.colorScheme.secondaryContainer
+        else -> MaterialTheme.colorScheme.surfaceVariant
+    }
+    val statusContent = when {
+        simulated -> MaterialTheme.colorScheme.onTertiaryContainer
+        !adapter.support.supported -> MaterialTheme.colorScheme.onErrorContainer
+        connected -> MaterialTheme.colorScheme.onSecondaryContainer
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = Icons.Rounded.Gamepad,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(adapter.label, style = MaterialTheme.typography.titleSmall)
+                Text(
+                    adapter.kind.label,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            StatusChip(text = statusText, containerColor = statusContainer, contentColor = statusContent)
+        }
+        val reason = adapter.support.reason
+        if (reason != null) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                reason,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        if (simulated) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { adapter.simulate(SwitchCommand.Select) }) {
+                    Text("Test select")
+                }
+                TextButton(onClick = { adapter.simulate(SwitchCommand.Next) }) {
+                    Text("Test next")
+                }
+                TextButton(onClick = {}, enabled = false) {
+                    Text("Calibrate")
+                }
+            }
+            Text(
+                lastCommand?.let { "Last simulated activation: $it" } ?: "No test activation yet.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
