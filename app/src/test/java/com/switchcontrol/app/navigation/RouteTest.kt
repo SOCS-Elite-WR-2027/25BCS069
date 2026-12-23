@@ -8,6 +8,8 @@ class RouteTest {
 
     private val allRoutes = listOf(
         Route.Splash,
+        Route.Login,
+        Route.PinSetup,
         Route.Onboarding,
         Route.Dashboard,
         Route.Calls,
@@ -22,7 +24,8 @@ class RouteTest {
         Route.ScanSpeed,
         Route.Appearance,
         Route.Help,
-        Route.About
+        Route.About,
+        Route.Profile
     )
 
     @Test
@@ -36,5 +39,12 @@ class RouteTest {
             assertTrue(route.path.isNotBlank())
             assertTrue(route.path.none { it == ' ' || it == '/' })
         }
+    }
+
+    @Test
+    fun `the splash leads to login, onboarding or dashboard`() {
+        assertEquals(Route.Login, postSplashDestination(locked = true, onboardingCompleted = true))
+        assertEquals(Route.Onboarding, postSplashDestination(locked = false, onboardingCompleted = false))
+        assertEquals(Route.Dashboard, postSplashDestination(locked = false, onboardingCompleted = true))
     }
 }

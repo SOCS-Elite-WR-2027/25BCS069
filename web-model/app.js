@@ -173,7 +173,7 @@ let demoMode = true;
 let conversations = clone(SEED_CONVERSATIONS);
 let phraseQuery = '';
 
-let unlocked = !settings.pinHash;
+let unlocked = false;
 let loginPin = '';
 let loginError = '';
 
@@ -1112,22 +1112,32 @@ function screenSettings() {
 /* ---------------------------- login ---------------------------- */
 
 function screenLogin() {
+  const hasPin = !!settings.pinHash;
   return `
   <div class="stack">
     <h1>Sign in</h1>
     <div class="section">
       <h2>Welcome back${settings.displayName ? `, ${esc(settings.displayName)}` : ''}</h2>
-      <p class="small">Enter your PIN to unlock the working model.</p>
-      <p style="font-size:1.5rem;letter-spacing:.3em;min-height:1.4em">${'•'.repeat(loginPin.length) || 'Enter PIN'}</p>
-      <p class="small">${loginPin.length} of 8 digits</p>
-      ${loginError ? `<p class="chip bad">${esc(loginError)}</p>` : ''}
+      ${hasPin ? `
+        <p class="small">Enter your PIN to unlock the working model.</p>
+        <p style="font-size:1.5rem;letter-spacing:.3em;min-height:1.4em">${'•'.repeat(loginPin.length) || 'Enter PIN'}</p>
+        <p class="small">${loginPin.length} of 8 digits</p>
+        ${loginError ? `<p class="chip bad">${esc(loginError)}</p>` : ''}
+      ` : `
+        <p class="small">No PIN is set. Continue as a guest, or create a PIN to lock the app at launch.</p>
+      `}
     </div>
-    <div class="key-grid">
-      ${[...'1234567890'].map((key) => `<button class="key" data-scan data-action="pin-digit" data-key="${key}">${key}</button>`).join('')}
-    </div>
-    <button class="btn secondary" data-scan data-action="pin-delete">Delete</button>
-    <button class="btn" data-scan data-action="pin-unlock">Unlock</button>
-    <button class="btn secondary" data-scan data-action="pin-reset">Reset app lock</button>
+    ${hasPin ? `
+      <div class="key-grid">
+        ${[...'1234567890'].map((key) => `<button class="key" data-scan data-action="pin-digit" data-key="${key}">${key}</button>`).join('')}
+      </div>
+      <button class="btn secondary" data-scan data-action="pin-delete">Delete</button>
+      <button class="btn" data-scan data-action="pin-unlock">Unlock</button>
+      <button class="btn secondary" data-scan data-action="pin-reset">Reset app lock</button>
+    ` : `
+      <button class="btn" data-scan data-action="guest-continue">Continue without a PIN</button>
+      <button class="btn secondary" data-scan data-action="pin-setup">Create a PIN</button>
+    `}
     <p class="small">A local convenience lock, not encryption. The PIN is stored only as a salted hash.</p>
   </div>`;
 }
@@ -1559,6 +1569,11 @@ function handleAction(action, data, el) {
       break;
     }
 
+    case 'guest-continue':
+      unlocked = true;
+      go('dashboard');
+      break;
+
     case 'pin-digit':
       if (loginPin.length < 8) {
         loginPin += data.key;
@@ -1716,5 +1731,5 @@ if (darkScheme && darkScheme.addEventListener) {
 }
 
 applySettings();
-current = unlocked ? 'dashboard' : 'login';
+current = 'login';
 render();

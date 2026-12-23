@@ -24,6 +24,7 @@ import com.switchcontrol.app.scanner.rememberSwitchScanner
 import com.switchcontrol.app.security.LocalPin
 import com.switchcontrol.app.security.ProfileSession
 import com.switchcontrol.app.ui.components.AccessibleCard
+import com.switchcontrol.app.ui.components.LargeActionButton
 import com.switchcontrol.app.ui.components.PinKeypad
 import com.switchcontrol.app.ui.components.ScanStatusBar
 import com.switchcontrol.app.ui.components.ScreenScaffold
@@ -32,21 +33,31 @@ import com.switchcontrol.app.ui.components.SwitchActionDialog
 import com.switchcontrol.app.ui.settings.SettingsViewModel
 
 /**
- * Local sign-in screen shown at launch when a PIN is configured.
- * There is no account and no network: the PIN only unlocks this device's UI.
+ * Local sign-in screen shown at launch.
+ *
+ * With a PIN it asks for it (and offers a reset); without one it offers to
+ * continue as a guest or to create a PIN. There is no account and no network:
+ * the PIN only unlocks this device's UI.
  */
 @Composable
 fun LoginScreen(
     settings: AppSettings,
     settingsViewModel: SettingsViewModel,
+    onCreatePin: () -> Unit,
     onUnlocked: () -> Unit
 ) {
     var pin by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var confirmReset by remember { mutableStateOf(false) }
 
-    val actions = remember {
-        listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "Delete", "Unlock", "Reset app lock")
+    val hasPin = settings.pinHash.isNotBlank()
+
+    val actions = remember(hasPin) {
+        if (hasPin) {
+            listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "Delete", "Unlock", "Reset app lock")
+        } else {
+            listOf("Continue without a PIN", "Create a PIN")
+        }
     }
 
     fun tryUnlock() {
@@ -59,21 +70,33 @@ fun LoginScreen(
         }
     }
 
+    fun continueAsGuest() {
+        ProfileSession.unlocked = true
+        onUnlocked()
+    }
+
     val scanner = rememberSwitchScanner(
         itemCount = actions.size,
         enabled = settings.appScanningEnabled && !confirmReset,
         settings = settings,
         labels = actions,
         onSelect = { index ->
-            when {
-                index in 0..9 -> if (pin.length < LocalPin.MAX_LENGTH) {
-                    pin += actions[index]
-                    error = null
+            if (!hasPin) {
+                when (index) {
+                    0 -> continueAsGuest()
+                    1 -> onCreatePin()
                 }
+            } else {
+                when {
+                    index in 0..9 -> if (pin.length < LocalPin.MAX_LENGTH) {
+                        pin += actions[index]
+                        error = null
+                    }
 
-                index == 10 -> pin = pin.dropLast(1)
-                index == 11 -> tryUnlock()
-                index == 12 -> confirmReset = true
+                    index == 10 -> pin = pin.dropLast(1)
+                    index == 11 -> tryUnlock()
+                    index == 12 -> confirmReset = true
+                }
             }
         }
     )
@@ -94,27 +117,35 @@ fun LoginScreen(
                 ) {
                     Text(
                         text = if (settings.displayName.isBlank()) {
-                            "Enter your PIN to unlock SwitchControl."
+                            "SwitchControl runs entirely on this device."
                         } else {
-                            "Hi ${settings.displayName}. Enter your PIN to unlock SwitchControl."
+                            "Hi ${settings.displayName}. SwitchControl runs entirely on this device."
                         },
                         style = MaterialTheme.typography.bodyMedium
                     )
                     Spacer(Modifier.height(10.dp))
-                    Text(
-                        text = "•".repeat(pin.length).ifBlank { "Enter PIN" },
-                        style = MaterialTheme.typography.headlineMedium
-                    )
-                    Text(
-                        text = "${pin.length} of ${LocalPin.MAX_LENGTH} digits",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    if (error != null) {
+                    if (hasPin) {
                         Text(
-                            text = error!!,
+                            text = "•".repeat(pin.length).ifBlank { "Enter PIN" },
+                            style = MaterialTheme.typography.headlineMedium
+                        )
+                        Text(
+                            text = "${pin.length} of ${LocalPin.MAX_LENGTH} digits",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (error != null) {
+                            Text(
+                                text = error!!,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = "No PIN is set. Continue as a guest, or create a PIN to lock the app at launch.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -122,31 +153,54 @@ fun LoginScreen(
 
             item { ScanStatusBar(scanner = scanner, labels = actions) }
 
-            item {
-                PinKeypad(
-                    scanner = scanner,
-                    baseIndex = 0,
-                    extraLabel = "Unlock",
-                    onDigit = { digit ->
-                        if (pin.length < LocalPin.MAX_LENGTH) {
-                            pin += digit
-                            error = null
-                        }
-                    },
-                    onDelete = { pin = pin.dropLast(1) },
-                    onExtra = ::tryUnlock
-                )
-            }
+            if (hasPin) {
+                item {
+                    PinKeypad(
+                        scanner = scanner,
+                        baseIndex = 0,
+                        extraLabel = "Unlock",
+                        onDigit = { digit ->
+                            if (pin.length < LocalPin.MAX_LENGTH) {
+                                pin += digit
+                                error = null
+                            }
+                        },
+                        onDelete = { pin = pin.dropLast(1) },
+                        onExtra = ::tryUnlock
+                    )
+                }
 
-            item {
-                AccessibleCard(
-                    index = 12,
-                    scanner = scanner,
-                    title = "Reset app lock",
-                    subtitle = "Forgot the PIN? Removes the lock but keeps your data.",
-                    icon = Icons.Rounded.LockOpen,
-                    onClick = { confirmReset = true }
-                )
+                item {
+                    AccessibleCard(
+                        index = 12,
+                        scanner = scanner,
+                        title = "Reset app lock",
+                        subtitle = "Forgot the PIN? Removes the lock but keeps your data.",
+                        icon = Icons.Rounded.LockOpen,
+                        onClick = { confirmReset = true }
+                    )
+                }
+            } else {
+                item {
+                    LargeActionButton(
+                        index = 0,
+                        scanner = scanner,
+                        label = "Continue without a PIN",
+                        subtitle = "Opens the app as a guest",
+                        icon = Icons.Rounded.LockOpen,
+                        onClick = ::continueAsGuest
+                    )
+                }
+                item {
+                    LargeActionButton(
+                        index = 1,
+                        scanner = scanner,
+                        label = "Create a PIN",
+                        subtitle = "Ask for it at launch",
+                        icon = Icons.Rounded.Lock,
+                        onClick = onCreatePin
+                    )
+                }
             }
 
             item {
@@ -156,7 +210,6 @@ fun LoginScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-
         }
     }
 

@@ -102,12 +102,11 @@ private fun SwitchNavGraph(
             SplashScreen(
                 ready = ready,
                 onboardingCompleted = settings.onboardingCompleted,
-                onFinished = { goToOnboarding ->
-                    val destination = when {
-                        settings.pinHash.isNotBlank() && !ProfileSession.unlocked -> Route.Login
-                        goToOnboarding -> Route.Onboarding
-                        else -> Route.Dashboard
-                    }
+                onFinished = { _ ->
+                    val destination = postSplashDestination(
+                        locked = !ProfileSession.unlocked,
+                        onboardingCompleted = settings.onboardingCompleted
+                    )
                     navController.navigate(destination.path) {
                         popUpTo(Route.Splash.path) { inclusive = true }
                     }
@@ -119,6 +118,7 @@ private fun SwitchNavGraph(
             LoginScreen(
                 settings = settings,
                 settingsViewModel = settingsViewModel,
+                onCreatePin = { navController.navigate(Route.PinSetup.path) },
                 onUnlocked = {
                     val destination = if (settings.onboardingCompleted) {
                         Route.Dashboard

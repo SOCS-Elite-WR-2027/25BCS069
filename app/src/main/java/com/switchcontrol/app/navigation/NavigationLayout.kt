@@ -26,3 +26,14 @@ fun navigationLayoutForWidth(widthDp: Float): NavigationLayout = when {
 /** True when this layout has enough room for a persistent side rail. */
 val NavigationLayout.usesSideRail: Boolean
     get() = this != NavigationLayout.COMPACT
+
+/**
+ * Destination shown after the splash screen. An unlocked session (or one with
+ * no PIN) goes straight to onboarding or the dashboard; otherwise the local
+ * sign-in screen is shown first.
+ */
+fun postSplashDestination(locked: Boolean, onboardingCompleted: Boolean): Route = when {
+    locked -> Route.Login
+    !onboardingCompleted -> Route.Onboarding
+    else -> Route.Dashboard
+}
