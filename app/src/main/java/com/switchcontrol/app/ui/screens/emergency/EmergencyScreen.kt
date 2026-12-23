@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -27,9 +28,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.switchcontrol.app.calls.CallLauncher
 import com.switchcontrol.app.calls.CallResult
+import com.switchcontrol.app.calls.CallStatus
+import com.switchcontrol.app.calls.SimulatedCallService
 import com.switchcontrol.app.domain.model.AppSettings
+import com.switchcontrol.app.messages.DemoMessagingService
 import com.switchcontrol.app.messages.SendResult
 import com.switchcontrol.app.scanner.rememberSwitchScanner
 import com.switchcontrol.app.ui.components.AccessibleCard
@@ -44,7 +49,11 @@ import com.switchcontrol.app.ui.settings.SettingsViewModel
 import com.switchcontrol.app.utils.ServiceLocator
 import kotlinx.coroutines.launch
 
-private const val EMERGENCY_MESSAGE = "I need help. This is an emergency. Please call me."
+private val predefinedMessages = listOf(
+    "I need help. This is an emergency. Please call me.",
+    "I have fallen and cannot get up. Please come.",
+    "I am not feeling well. Please check on me."
+)
 
 @Composable
 fun EmergencyScreen(
@@ -55,11 +64,17 @@ fun EmergencyScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val messages = remember { ServiceLocator.messagesRepository }
+    val simulatedCall = remember { SimulatedCallService() }
+    val demoMessages = remember { DemoMessagingService() }
+    val practiceCallStatus by simulatedCall.status.collectAsStateWithLifecycle()
 
     var confirmCall by remember { mutableStateOf(false) }
     var confirmMessage by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
+    var practiceMode by remember { mutableStateOf(false) }
+    var messageIndex by remember { mutableIntStateOf(0) }
     var resultMessage by remember { mutableStateOf<String?>(null) }
+    val messageText = predefinedMessages[messageIndex]
     var name by remember(settings.emergencyContactName) { mutableStateOf(settings.emergencyContactName) }
     var number by remember(settings.emergencyContactNumber) { mutableStateOf(settings.emergencyContactNumber) }
 
@@ -73,7 +88,9 @@ fun EmergencyScreen(
     val options = listOf(
         if (hasContact) "Call ${settings.emergencyContactName.ifBlank { "emergency contact" }}" else "Set emergency contact",
         "Send emergency message",
-        if (editing) "Close contact editor" else "Edit emergency contact"
+        if (editing) "Close contact editor" else "Edit emergency contact",
+        "Change emergency message",
+        if (practiceMode) "Practice mode: on" else "Practice mode: off"
     )
 
     val scanner = rememberSwitchScanner(
@@ -86,6 +103,8 @@ fun EmergencyScreen(
                 0 -> if (hasContact) confirmCall = true else editing = true
                 1 -> if (hasContact) confirmMessage = true else editing = true
                 2 -> editing = !editing
+                3 -> messageIndex = (messageIndex + 1) % predefinedMessages.size
+                4 -> practiceMode = !practiceMode
             }
         }
     )
@@ -132,7 +151,7 @@ fun EmergencyScreen(
                     index = 1,
                     scanner = scanner,
                     label = options[1],
-                    subtitle = EMERGENCY_MESSAGE,
+                    subtitle = messageText,
                     icon = Icons.Rounded.Send,
                     onClick = { if (hasContact) confirmMessage = true else editing = true }
                 )
@@ -148,6 +167,34 @@ fun EmergencyScreen(
                     icon = Icons.Rounded.Edit,
                     onClick = { editing = !editing }
                 )
+            }
+
+            item {
+                AccessibleCard(
+                    index = 3,
+                    scanner = scanner,
+                    title = options[3],
+                    subtitle = "Cycles through ${predefinedMessages.size} predefined messages",
+                    icon = Icons.Rounded.Edit,
+                    onClick = { messageIndex = (messageIndex + 1) % predefinedMessages.size }
+                )
+            }
+
+            item {
+                AccessibleCard(
+                    index = 4,
+                    scanner = scanner,
+                    title = options[4],
+                    subtitle = "Simulated call and local message; nothing leaves this phone",
+                    icon = Icons.Rounded.Warning,
+                    onClick = { practiceMode = !practiceMode }
+                )
+            }
+
+            item {
+                SectionCard(title = "Message preview", icon = Icons.Rounded.Send) {
+                    Text(messageText, style = MaterialTheme.typography.bodyLarge)
+                }
             }
 
             if (editing) {
@@ -199,6 +246,47 @@ fun EmergencyScreen(
                 item {
                     SectionCard {
                         Text(resultMessage!!, style = MaterialTheme.typography.bodyMedium)
+                        Spacer(Modifier.height(10.dp))
+                        BigControlButton(
+                            label = "Dismiss",
+                            onClick = { resultMessage = null },
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            contentColor = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            }
+
+            if (practiceMode && practiceCallStatus !is CallStatus.Idle) {
+                item {
+                    SectionCard(title = "Practice call status", icon = Icons.Rounded.Call) {
+                        Text(
+                            when (val current = practiceCallStatus) {
+                                CallStatus.Idle -> ""
+                                is CallStatus.Active ->
+                                    "Simulated call to ${current.displayName ?: current.number}. No call is being placed."
+
+                                is CallStatus.Finished -> current.message
+                            },
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        BigControlButton(
+                            label = if (practiceCallStatus is CallStatus.Active) {
+                                "Cancel simulated call"
+                            } else {
+                                "Dismiss"
+                            },
+                            onClick = {
+                                if (practiceCallStatus is CallStatus.Active) {
+                                    simulatedCall.cancel()
+                                } else {
+                                    simulatedCall.dismiss()
+                                }
+                            },
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            contentColor = MaterialTheme.colorScheme.onSurface
+                        )
                     }
                 }
             }
@@ -224,10 +312,20 @@ fun EmergencyScreen(
             onSelect = { index ->
                 confirmCall = false
                 if (index == 1) {
-                    resultMessage = when (val result = CallLauncher.call(context, settings.emergencyContactNumber)) {
-                        CallResult.CallStarted -> "Calling your emergency contact…"
-                        CallResult.DialerOpened -> "Dialer opened. Press the call button to connect."
-                        is CallResult.Failed -> result.message
+                    if (practiceMode) {
+                        simulatedCall.placeCall(
+                            settings.emergencyContactNumber,
+                            settings.emergencyContactName.ifBlank { null }
+                        )
+                        resultMessage = "Practice mode: simulated call started. Nothing was dialled."
+                    } else {
+                        resultMessage = when (
+                            val result = CallLauncher.call(context, settings.emergencyContactNumber)
+                        ) {
+                            CallResult.CallStarted -> "Calling your emergency contact…"
+                            CallResult.DialerOpened -> "Dialer opened. Press the call button to connect."
+                            is CallResult.Failed -> result.message
+                        }
                     }
                 }
             }
@@ -237,7 +335,7 @@ fun EmergencyScreen(
     if (confirmMessage) {
         SwitchActionDialog(
             title = "Send emergency message?",
-            message = "To ${settings.emergencyContactName.ifBlank { settings.emergencyContactNumber }}: \"$EMERGENCY_MESSAGE\"",
+            message = "To ${settings.emergencyContactName.ifBlank { settings.emergencyContactNumber }}: \"$messageText\"",
             options = listOf("Cancel", "Send now"),
             settings = settings,
             destructiveIndex = 1,
@@ -246,11 +344,37 @@ fun EmergencyScreen(
                 confirmMessage = false
                 if (index == 1) {
                     scope.launch {
-                        resultMessage = when (val result = messages.send(settings.emergencyContactNumber, EMERGENCY_MESSAGE)) {
-                            SendResult.Submitted -> "Emergency message submitted to the mobile network."
-                            SendResult.OpenedMessagingApp -> "Your messaging app opened with the message ready."
-                            SendResult.StoredLocally -> "Saved on this device only. Nothing was sent."
-                            is SendResult.Failed -> result.message
+                        if (practiceMode) {
+                            resultMessage = when (
+                                val result = demoMessages.send(
+                                    settings.emergencyContactNumber,
+                                    messageText
+                                )
+                            ) {
+                                SendResult.StoredLocally ->
+                                    "Practice mode: message saved locally. Nothing was sent."
+
+                                is SendResult.Failed -> result.message
+                                else -> "Practice mode: nothing was sent."
+                            }
+                        } else {
+                            resultMessage = when (
+                                val result = messages.send(
+                                    settings.emergencyContactNumber,
+                                    messageText
+                                )
+                            ) {
+                                SendResult.Submitted ->
+                                    "Emergency message submitted to the mobile network."
+
+                                SendResult.OpenedMessagingApp ->
+                                    "Your messaging app opened with the message ready."
+
+                                SendResult.StoredLocally ->
+                                    "Saved on this device only. Nothing was sent."
+
+                                is SendResult.Failed -> result.message
+                            }
                         }
                     }
                 }
