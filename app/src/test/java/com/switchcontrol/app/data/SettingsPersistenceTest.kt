@@ -55,6 +55,7 @@ class SettingsPersistenceTest {
             emergencyContactName = "Alex",
             emergencyContactNumber = "+15551234567",
             favoriteNumbers = setOf("+15551234567"),
+            customPhrases = setOf("I need a drink.", "Please open the window."),
             smartHomeUrl = "https://homeassistant.local:8123",
             smartHomeToken = "token-123",
             smartHomeDemoMode = false

@@ -40,6 +40,7 @@ import com.switchcontrol.app.calls.Contact
 import com.switchcontrol.app.calls.ContactsRepository
 import com.switchcontrol.app.domain.model.AppSettings
 import com.switchcontrol.app.messages.Conversation
+import com.switchcontrol.app.messages.PhraseBank
 import com.switchcontrol.app.scanner.rememberSwitchScanner
 import com.switchcontrol.app.ui.components.AccessibleCard
 import com.switchcontrol.app.ui.components.AccessibleTextField
@@ -51,11 +52,13 @@ import com.switchcontrol.app.ui.components.SectionCard
 import com.switchcontrol.app.ui.components.SwitchActionDialog
 import com.switchcontrol.app.ui.contacts.ContactsViewModel
 import com.switchcontrol.app.ui.messages.MessagesViewModel
+import com.switchcontrol.app.ui.settings.SettingsViewModel
 import com.switchcontrol.app.utils.ServiceLocator
 
 @Composable
 fun MessagesScreen(
     settings: AppSettings,
+    settingsViewModel: SettingsViewModel,
     onBack: () -> Unit
 ) {
     val viewModel: MessagesViewModel = viewModel()
@@ -82,19 +85,27 @@ fun MessagesScreen(
         onPauseOrDispose { }
     }
 
-    val presetCount = viewModel.presets.size
+    val phraseGroups = remember(settings.customPhrases) {
+        PhraseBank.groups(settings.customPhrases)
+    }
+    val phrases = remember(phraseGroups) { phraseGroups.flatMap { it.phrases } }
+    val phraseCount = phrases.size
     val recipientIndex = 0
-    val keyboardIndex = 1 + presetCount
+    val keyboardIndex = 1 + phraseCount
     val sendIndex = keyboardIndex + 1
     val demoIndex = sendIndex + 1
+    val savePhraseIndex = demoIndex + 1
+    val clearPhrasesIndex = savePhraseIndex + 1
 
-    val actions = remember(viewModel.presets, state.demoMode) {
+    val actions = remember(phrases, state.demoMode) {
         buildList {
             add("Choose recipient")
-            viewModel.presets.forEach { add(it) }
+            phrases.forEach { add(it) }
             add("Type with keyboard")
             add("Send message")
             add(if (state.demoMode) "Demo messaging: on" else "Demo messaging: off")
+            add("Save message as my phrase")
+            add("Clear my phrases")
         }
     }
 
@@ -106,7 +117,7 @@ fun MessagesScreen(
         onSelect = { index ->
             when (index) {
                 recipientIndex -> if (contactsState.permissionGranted) showPicker = true
-                in 1..presetCount -> viewModel.setText(viewModel.presets[index - 1])
+                in 1..phraseCount -> viewModel.setText(phrases[index - 1])
                 keyboardIndex -> keyboardOpen = true
                 sendIndex -> {
                     if (state.recipientNumber.isBlank()) {
@@ -116,6 +127,14 @@ fun MessagesScreen(
                     }
                 }
                 demoIndex -> viewModel.setDemoMode(!state.demoMode)
+                savePhraseIndex -> if (state.text.isNotBlank()) {
+                    val phrase = state.text.trim()
+                    settingsViewModel.update {
+                        it.copy(customPhrases = it.customPhrases + phrase)
+                    }
+                }
+                clearPhrasesIndex ->
+                    settingsViewModel.update { it.copy(customPhrases = emptySet()) }
             }
         }
     )
@@ -186,16 +205,30 @@ fun MessagesScreen(
                 }
             }
 
-            viewModel.presets.forEachIndexed { presetIndex, preset ->
-                item(key = "preset_$presetIndex") {
-                    AccessibleCard(
-                        index = presetIndex + 1,
-                        scanner = scanner,
-                        title = if (state.text == preset) "✓ $preset" else preset,
-                        subtitle = "Preset message",
-                        icon = if (state.text == preset) Icons.Rounded.CheckCircle else Icons.Rounded.Chat,
-                        onClick = { viewModel.setText(preset) }
+            var phraseIndex = 0
+            phraseGroups.forEach { group ->
+                item(key = "category_${group.category.name}") {
+                    Text(
+                        text = group.category.label,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 4.dp)
                     )
+                }
+                group.phrases.forEach { phrase ->
+                    val index = phraseIndex
+                    phraseIndex++
+                    item(key = "phrase_$index") {
+                        AccessibleCard(
+                            index = index + 1,
+                            scanner = scanner,
+                            title = if (state.text == phrase) "✓ $phrase" else phrase,
+                            subtitle = group.category.label,
+                            icon = if (state.text == phrase) Icons.Rounded.CheckCircle
+                            else Icons.Rounded.Chat,
+                            onClick = { viewModel.setText(phrase) }
+                        )
+                    }
                 }
             }
 
@@ -242,6 +275,38 @@ fun MessagesScreen(
                     subtitle = "Local demo conversations; nothing is sent",
                     icon = Icons.Rounded.Chat,
                     onClick = { viewModel.setDemoMode(!state.demoMode) }
+                )
+            }
+
+            item {
+                AccessibleCard(
+                    index = savePhraseIndex,
+                    scanner = scanner,
+                    title = "Save message as my phrase",
+                    subtitle = if (state.text.isBlank()) "Type a message first"
+                    else state.text.take(60),
+                    icon = Icons.Rounded.Chat,
+                    onClick = {
+                        if (state.text.isNotBlank()) {
+                            val phrase = state.text.trim()
+                            settingsViewModel.update {
+                                it.copy(customPhrases = it.customPhrases + phrase)
+                            }
+                        }
+                    }
+                )
+            }
+
+            item {
+                AccessibleCard(
+                    index = clearPhrasesIndex,
+                    scanner = scanner,
+                    title = "Clear my phrases",
+                    subtitle = "${settings.customPhrases.size} saved",
+                    icon = Icons.Rounded.Chat,
+                    onClick = {
+                        settingsViewModel.update { it.copy(customPhrases = emptySet()) }
+                    }
                 )
             }
 

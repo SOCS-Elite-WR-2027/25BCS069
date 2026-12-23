@@ -45,6 +45,9 @@ data class AppSettings(
     // Contacts
     val favoriteNumbers: Set<String> = emptySet(),
 
+    // Messaging
+    val customPhrases: Set<String> = emptySet(),
+
     // Smart home
     val smartHomeUrl: String = "",
     val smartHomeToken: String = "",

@@ -4,7 +4,7 @@ package com.switchcontrol.app.messages
 val composerLetters: List<String> = ('a'..'z').map(Char::toString)
 
 /** Extra keys below the letters. */
-val composerActionKeys: List<String> = listOf("Shift", "Space", "Delete", "Done")
+val composerActionKeys: List<String> = listOf("Shift", "Space", "Delete", "Speak", "Done")
 
 /**
  * Applies one on-screen key to the composer text.

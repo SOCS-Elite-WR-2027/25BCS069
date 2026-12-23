@@ -46,6 +46,7 @@ object SettingsKeys {
     val EMERGENCY_CONTACT_NAME = stringPreferencesKey("emergency_contact_name")
     val EMERGENCY_CONTACT_NUMBER = stringPreferencesKey("emergency_contact_number")
     val FAVORITE_NUMBERS = stringSetPreferencesKey("favorite_numbers")
+    val CUSTOM_PHRASES = stringSetPreferencesKey("custom_phrases")
     val SMART_HOME_URL = stringPreferencesKey("smart_home_url")
     val SMART_HOME_TOKEN = stringPreferencesKey("smart_home_token")
     val SMART_HOME_DEMO = booleanPreferencesKey("smart_home_demo")
@@ -92,6 +93,7 @@ fun Preferences.toAppSettings(): AppSettings {
         emergencyContactName = this[SettingsKeys.EMERGENCY_CONTACT_NAME] ?: defaults.emergencyContactName,
         emergencyContactNumber = this[SettingsKeys.EMERGENCY_CONTACT_NUMBER] ?: defaults.emergencyContactNumber,
         favoriteNumbers = this[SettingsKeys.FAVORITE_NUMBERS] ?: defaults.favoriteNumbers,
+        customPhrases = this[SettingsKeys.CUSTOM_PHRASES] ?: defaults.customPhrases,
         smartHomeUrl = this[SettingsKeys.SMART_HOME_URL] ?: defaults.smartHomeUrl,
         smartHomeToken = this[SettingsKeys.SMART_HOME_TOKEN] ?: defaults.smartHomeToken,
         smartHomeDemoMode = this[SettingsKeys.SMART_HOME_DEMO] ?: defaults.smartHomeDemoMode
@@ -125,6 +127,7 @@ fun MutablePreferences.writeAppSettings(settings: AppSettings) {
     this[SettingsKeys.EMERGENCY_CONTACT_NAME] = settings.emergencyContactName
     this[SettingsKeys.EMERGENCY_CONTACT_NUMBER] = settings.emergencyContactNumber
     this[SettingsKeys.FAVORITE_NUMBERS] = settings.favoriteNumbers
+    this[SettingsKeys.CUSTOM_PHRASES] = settings.customPhrases
     this[SettingsKeys.SMART_HOME_URL] = settings.smartHomeUrl
     this[SettingsKeys.SMART_HOME_TOKEN] = settings.smartHomeToken
     this[SettingsKeys.SMART_HOME_DEMO] = settings.smartHomeDemoMode

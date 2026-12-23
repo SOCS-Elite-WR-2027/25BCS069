@@ -135,7 +135,11 @@ private fun SwitchNavGraph(
         }
 
         composable(Route.Messages.path) {
-            MessagesScreen(settings = settings, onBack = { navController.popBackStack() })
+            MessagesScreen(
+                settings = settings,
+                settingsViewModel = settingsViewModel,
+                onBack = { navController.popBackStack() }
+            )
         }
 
         composable(Route.Media.path) {
