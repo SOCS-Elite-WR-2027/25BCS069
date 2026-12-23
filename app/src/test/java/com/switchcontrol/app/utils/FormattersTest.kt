@@ -17,4 +17,17 @@ class FormattersTest {
         assertEquals("1.5 s", formatSeconds(1_500))
         assertEquals("0.5 s", formatSeconds(500))
     }
+
+    @Test
+    fun `initials use the first two words`() {
+        assertEquals("AS", initialsOf("Alex Smith"))
+        assertEquals("M", initialsOf("Maria"))
+        assertEquals("JV", initialsOf("jane van dyke"))
+    }
+
+    @Test
+    fun `initials fall back to a hash without letters`() {
+        assertEquals("#", initialsOf("+1 555 123 4567"))
+        assertEquals("#", initialsOf("   "))
+    }
 }

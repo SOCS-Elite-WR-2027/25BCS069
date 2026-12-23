@@ -11,3 +11,16 @@ fun formatPhoneNumber(number: String): String {
     val digits = number.filter { it.isDigit() || it == '+' }
     return if (digits.length < 7) number else number.trim()
 }
+
+/**
+ * Two-letter initials used as an avatar placeholder, e.g. "Alex Smith" -> "AS".
+ * Falls back to "#" when the text has no letters (a bare phone number).
+ */
+fun initialsOf(name: String): String {
+    val initials = name.split(' ', ',', '.', '-', '_')
+        .filter { it.isNotBlank() }
+        .take(2)
+        .mapNotNull { part -> part.firstOrNull()?.uppercaseChar() }
+        .joinToString("")
+    return if (initials.any { it.isLetter() }) initials else "#"
+}

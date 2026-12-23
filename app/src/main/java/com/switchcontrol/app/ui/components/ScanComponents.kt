@@ -70,6 +70,7 @@ fun AccessibleCard(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     icon: ImageVector? = null,
+    initials: String? = null,
     highlightedColor: Color = MaterialTheme.colorScheme.primaryContainer,
     content: (@Composable ColumnScope.() -> Unit)? = null
 ) {
@@ -94,7 +95,27 @@ fun AccessibleCard(
     ) {
         Column(modifier = Modifier.padding(Spacing.xl)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (icon != null) {
+                if (initials != null) {
+                    Box(
+                        modifier = Modifier
+                            .size(46.dp)
+                            .background(
+                                if (highlighted) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.primaryContainer,
+                                CircleShape
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = initials,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = if (highlighted) MaterialTheme.colorScheme.onPrimary
+                            else MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    Spacer(Modifier.width(Spacing.lg))
+                } else if (icon != null) {
                     Box(
                         modifier = Modifier
                             .size(46.dp)

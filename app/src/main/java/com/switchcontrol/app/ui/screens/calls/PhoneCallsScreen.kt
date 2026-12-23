@@ -35,7 +35,8 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.switchcontrol.app.calls.CallLauncher
-import com.switchcontrol.app.calls.CallResult
+import com.switchcontrol.app.calls.CallServiceFactory
+import com.switchcontrol.app.calls.CallStatus
 import com.switchcontrol.app.calls.Contact
 import com.switchcontrol.app.calls.ContactsRepository
 import com.switchcontrol.app.domain.model.AppSettings
@@ -49,6 +50,8 @@ import com.switchcontrol.app.ui.components.SectionCard
 import com.switchcontrol.app.ui.components.SwitchActionDialog
 import com.switchcontrol.app.ui.contacts.ContactsViewModel
 import com.switchcontrol.app.ui.settings.SettingsViewModel
+import com.switchcontrol.app.utils.formatPhoneNumber
+import com.switchcontrol.app.utils.initialsOf
 
 private data class CallItem(
     val title: String,
@@ -70,6 +73,9 @@ fun PhoneCallsScreen(
     var query by remember { mutableStateOf("") }
     var pendingContact by remember { mutableStateOf<Contact?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
+    var dialPadOpen by remember { mutableStateOf(false) }
+    val callService = remember(context) { CallServiceFactory.create(context) }
+    val callStatus by callService.status.collectAsStateWithLifecycle()
 
     val contactsPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -106,23 +112,19 @@ fun PhoneCallsScreen(
                 add(CallItem(it.name, "Favourite · ${it.number}", it.number, it))
             }
             others.forEach { add(CallItem(it.name, it.number, it.number, it)) }
-            add(CallItem("Open dialer", "Type any number", "", null))
+            add(CallItem("Dial pad", "Type any number", "", null))
         }
     }
 
     val scanner = rememberSwitchScanner(
         itemCount = items.size,
-        enabled = settings.appScanningEnabled && pendingContact == null,
+        enabled = settings.appScanningEnabled && pendingContact == null && !dialPadOpen,
         settings = settings,
         labels = items.map { it.title },
         onSelect = { index ->
             val item = items.getOrNull(index) ?: return@rememberSwitchScanner
             if (item.contact == null) {
-                message = when (val result = CallLauncher.openDialer(context)) {
-                    CallResult.DialerOpened -> "Dialer opened."
-                    is CallResult.Failed -> result.message
-                    CallResult.CallStarted -> "Dialer opened."
-                }
+                dialPadOpen = true
             } else {
                 pendingContact = item.contact
             }
@@ -206,6 +208,16 @@ fun PhoneCallsScreen(
                 }
             }
 
+            if (callStatus !is CallStatus.Idle) {
+                item {
+                    CallStatusCard(
+                        status = callStatus,
+                        onCancel = { callService.cancel() },
+                        onDismiss = { callService.dismiss() }
+                    )
+                }
+            }
+
             item {
                 ScanStatusBar(scanner = scanner, labels = items.map { it.title })
             }
@@ -216,10 +228,11 @@ fun PhoneCallsScreen(
                     scanner = scanner,
                     title = item.title,
                     subtitle = item.subtitle,
-                    icon = if (item.contact == null) Icons.Rounded.Dialpad else Icons.Rounded.Call,
+                    icon = if (item.contact == null) Icons.Rounded.Dialpad else null,
+                    initials = item.contact?.name?.let { initialsOf(it) },
                     onClick = {
                         if (item.contact == null) {
-                            CallLauncher.openDialer(context)
+                            dialPadOpen = true
                         } else {
                             pendingContact = item.contact
                         }
@@ -255,12 +268,7 @@ fun PhoneCallsScreen(
                 when (choice) {
                     1 -> {
                         pendingContact = null
-                        message = when (val result = CallLauncher.call(context, contact.number)) {
-                            CallResult.CallStarted -> "Calling ${contact.name}…"
-                            CallResult.DialerOpened ->
-                                "Opened the dialer for ${contact.name}. Press call there to connect."
-                            is CallResult.Failed -> result.message
-                        }
+                        callService.placeCall(contact.number, contact.name)
                     }
 
                     2 -> {
@@ -281,5 +289,67 @@ fun PhoneCallsScreen(
                 }
             }
         )
+    }
+
+    if (dialPadOpen) {
+        DialPadDialog(
+            settings = settings,
+            onCall = { number ->
+                dialPadOpen = false
+                pendingContact = Contact(
+                    id = -1,
+                    name = formatPhoneNumber(number),
+                    number = number
+                )
+            },
+            onDismiss = { dialPadOpen = false }
+        )
+    }
+}
+
+/** Shows what happened to the last call request, with cancel when possible. */
+@Composable
+private fun CallStatusCard(
+    status: CallStatus,
+    onCancel: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    when (status) {
+        CallStatus.Idle -> Unit
+
+        is CallStatus.Active -> SectionCard(
+            title = if (status.simulated) "Simulated call" else "Call in progress",
+            subtitle = status.displayName ?: status.number,
+            icon = Icons.Rounded.Call
+        ) {
+            Text(
+                text = if (status.simulated) {
+                    "Development simulation: no call is being placed and nobody is contacted."
+                } else {
+                    "Android is handling the call."
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(12.dp))
+            BigControlButton(
+                label = "Cancel call",
+                icon = Icons.Rounded.Call,
+                onClick = onCancel,
+                containerColor = MaterialTheme.colorScheme.error,
+                contentColor = MaterialTheme.colorScheme.onError
+            )
+        }
+
+        is CallStatus.Finished -> SectionCard(title = "Call status", icon = Icons.Rounded.Call) {
+            Text(status.message, style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(12.dp))
+            BigControlButton(
+                label = "Dismiss",
+                onClick = onDismiss,
+                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                contentColor = MaterialTheme.colorScheme.onSurface
+            )
+        }
     }
 }
