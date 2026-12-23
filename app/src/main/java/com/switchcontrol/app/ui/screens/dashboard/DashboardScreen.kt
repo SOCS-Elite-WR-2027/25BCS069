@@ -42,6 +42,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -95,14 +96,16 @@ fun DashboardScreen(
         onPauseOrDispose { }
     }
 
-    val features = listOf(
-        DashboardFeature("Phone calls", "Call a contact or emergency number", Icons.Rounded.Call, Route.Calls),
-        DashboardFeature("Messages", "Preset and custom text messages", Icons.Rounded.Chat, Route.Messages),
-        DashboardFeature("Media control", "Play, pause, next, volume", Icons.Rounded.PlayCircle, Route.Media),
-        DashboardFeature("Smart home", "Lights, fans, AC and plugs", Icons.Rounded.Home, Route.SmartHome),
-        DashboardFeature("Emergency", "Call for help with confirmation", Icons.Rounded.Emergency, Route.Emergency),
-        DashboardFeature("Switch settings", "Input, scanning and accessibility", Icons.Rounded.Settings, Route.Settings)
-    )
+    val features = remember {
+        listOf(
+            DashboardFeature("Phone calls", "Call a contact or emergency number", Icons.Rounded.Call, Route.Calls),
+            DashboardFeature("Messages", "Preset and custom text messages", Icons.Rounded.Chat, Route.Messages),
+            DashboardFeature("Media control", "Play, pause, next, volume", Icons.Rounded.PlayCircle, Route.Media),
+            DashboardFeature("Smart home", "Lights, fans, AC and plugs", Icons.Rounded.Home, Route.SmartHome),
+            DashboardFeature("Emergency", "Call for help with confirmation", Icons.Rounded.Emergency, Route.Emergency),
+            DashboardFeature("Switch settings", "Input, scanning and accessibility", Icons.Rounded.Settings, Route.Settings)
+        )
+    }
 
     val scanner = rememberSwitchScanner(
         itemCount = features.size,

@@ -209,8 +209,10 @@ fun rememberSwitchScanner(
         }
     }
 
-    // Optional spoken description of the highlighted item.
-    LaunchedEffect(state.highlight, settings.audioGuidance, labels) {
+    // Optional spoken description of the highlighted item. Keyed on the
+    // highlight, not on the labels list: screens rebuild that list on every
+    // recomposition, which used to re-trigger speech for the same item.
+    LaunchedEffect(state.highlight, settings.audioGuidance) {
         if (!latestSettings.audioGuidance) return@LaunchedEffect
         val index = state.highlight.itemIndices.firstOrNull() ?: return@LaunchedEffect
         val label = latestLabels.getOrNull(index) ?: return@LaunchedEffect
