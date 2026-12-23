@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Interactive working model of SwitchControl, the single-switch accessibility app.">
+  <title>SwitchControl – working model</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="logo" aria-hidden="true">◉</span>
+        <span>SwitchControl</span>
+      </div>
+      <span class="tag">Working model</span>
+      <span class="spacer"></span>
+      <span class="hint" id="window-size" aria-hidden="true"></span>
+    </header>
+
+    <div class="body">
+      <nav id="rail" aria-label="Main navigation"></nav>
+      <main id="screen" tabindex="-1"></main>
+    </div>
+
+    <div class="scanbar" role="status" aria-live="polite">
+      <div class="scanbar-row">
+        <span class="dot" id="scan-dot" aria-hidden="true"></span>
+        <div class="scanbar-text">
+          <strong id="scan-label">Ready</strong>
+          <span id="scan-sub">Press your switch (Space or Enter) to select the highlighted option.</span>
+        </div>
+        <button class="ghost" data-action="scan-pause" id="scan-pause">Pause</button>
+        <button class="ghost" data-action="scan-restart">Restart</button>
+      </div>
+      <div class="progress" aria-hidden="true"><div id="scan-progress"></div></div>
+    </div>
+  </div>
+
+  <div id="modal-root"></div>
+  <script src="app.js"></script>
+</body>
+</html>
