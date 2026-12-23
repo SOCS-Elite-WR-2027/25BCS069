@@ -6,6 +6,9 @@ package com.switchcontrol.app.domain.model
  * optional Home Assistant token, which the user enters explicitly.
  */
 data class AppSettings(
+    // Profile
+    val displayName: String = "",
+
     // Scanning
     val scanIntervalMs: Long = ScanDefaults.DEFAULT_INTERVAL_MS,
     val scanMode: ScanMode = ScanMode.AUTO,

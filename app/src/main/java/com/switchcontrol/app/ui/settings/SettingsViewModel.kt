@@ -38,4 +38,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     fun reset() {
         viewModelScope.launch { repository.reset() }
     }
+
+    /** Clears only the personal profile data, keeping accessibility settings. */
+    fun resetProfile() {
+        update { it.copy(displayName = "", customPhrases = emptySet()) }
+    }
 }

@@ -25,6 +25,7 @@ import com.switchcontrol.app.ui.screens.help.HelpScreen
 import com.switchcontrol.app.ui.screens.media.MediaControlScreen
 import com.switchcontrol.app.ui.screens.messages.MessagesScreen
 import com.switchcontrol.app.ui.screens.onboarding.OnboardingScreen
+import com.switchcontrol.app.ui.screens.profile.ProfileScreen
 import com.switchcontrol.app.ui.screens.scan.ScanningControlScreen
 import com.switchcontrol.app.ui.screens.settings.SettingsHubScreen
 import com.switchcontrol.app.ui.screens.smarthome.SmartHomeScreen
@@ -164,6 +165,15 @@ private fun SwitchNavGraph(
 
         composable(Route.Settings.path) {
             SettingsHubScreen(
+                settings = settings,
+                settingsViewModel = settingsViewModel,
+                onNavigate = { route -> navController.navigate(route.path) },
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(Route.Profile.path) {
+            ProfileScreen(
                 settings = settings,
                 settingsViewModel = settingsViewModel,
                 onNavigate = { route -> navController.navigate(route.path) },

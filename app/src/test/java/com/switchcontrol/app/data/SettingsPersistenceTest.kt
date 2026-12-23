@@ -30,6 +30,7 @@ class SettingsPersistenceTest {
     @Test
     fun `every setting round trips through preferences`() {
         val original = AppSettings(
+            displayName = "Alex",
             scanIntervalMs = 3_000L,
             scanMode = ScanMode.MANUAL,
             scanStrategy = ScanStrategy.ROW_COLUMN,

@@ -11,6 +11,7 @@ sealed class Route(val path: String) {
     data object SmartHome : Route("smart_home")
     data object Emergency : Route("emergency")
     data object Settings : Route("settings")
+    data object Profile : Route("profile")
     data object AccessibilitySetup : Route("accessibility_setup")
     data object SwitchConfig : Route("switch_config")
     data object ScanControl : Route("scan_control")

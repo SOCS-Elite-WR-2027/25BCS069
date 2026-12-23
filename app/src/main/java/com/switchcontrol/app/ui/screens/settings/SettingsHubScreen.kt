@@ -14,6 +14,7 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.RestartAlt
@@ -130,6 +131,11 @@ fun SettingsHubScreen(
             if (settings.audioGuidance) "On · speaks highlighted items" else "Off",
             Icons.Rounded.RecordVoiceOver
         ) { toggle { it.copy(audioGuidance = !it.audioGuidance) } },
+        SettingsAction(
+            "Profile & preferences",
+            "Display name, stored preferences and profile reset",
+            Icons.Rounded.Person
+        ) { onNavigate(Route.Profile) },
         SettingsAction(
             "Appearance & accessibility",
             "Theme, text and button size, contrast, motion, feedback",

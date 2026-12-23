@@ -21,6 +21,7 @@ import com.switchcontrol.app.domain.model.ThemeMode
  * can be unit tested on the JVM.
  */
 object SettingsKeys {
+    val DISPLAY_NAME = stringPreferencesKey("display_name")
     val SCAN_INTERVAL = longPreferencesKey("scan_interval_ms")
     val SCAN_MODE = stringPreferencesKey("scan_mode")
     val SCAN_STRATEGY = stringPreferencesKey("scan_strategy")
@@ -63,6 +64,7 @@ private inline fun <reified T : Enum<T>> Preferences.enumOrDefault(
 fun Preferences.toAppSettings(): AppSettings {
     val defaults = AppSettings()
     return AppSettings(
+        displayName = this[SettingsKeys.DISPLAY_NAME] ?: defaults.displayName,
         scanIntervalMs = (this[SettingsKeys.SCAN_INTERVAL] ?: defaults.scanIntervalMs)
             .coerceIn(ScanDefaults.MIN_INTERVAL_MS, ScanDefaults.MAX_INTERVAL_MS),
         scanMode = enumOrDefault(SettingsKeys.SCAN_MODE, defaults.scanMode),
@@ -108,6 +110,7 @@ fun Preferences.toAppSettings(): AppSettings {
 
 /** Writes the complete settings model into [this] preferences map. */
 fun MutablePreferences.writeAppSettings(settings: AppSettings) {
+    this[SettingsKeys.DISPLAY_NAME] = settings.displayName
     this[SettingsKeys.SCAN_INTERVAL] = settings.scanIntervalMs
     this[SettingsKeys.SCAN_MODE] = settings.scanMode.name
     this[SettingsKeys.SCAN_STRATEGY] = settings.scanStrategy.name
