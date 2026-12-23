@@ -1,3 +1,4 @@
+
 # SwitchControl
 
 **One Switch. More Independence.**
@@ -156,3 +157,7 @@ The token is stored in the app's private DataStore. Use a restricted, revocable 
 - Media keys only reach an app that owns an active media session.
 - Physical switch, breath and head-tap hardware must be tested on the actual device.
 - Home Assistant is the only smart-home backend implemented; the repository layer is the place to add others.
+=======
+# 25BCS069
+Student repository - Naghul Aadhithya M - 25BCS069
+
