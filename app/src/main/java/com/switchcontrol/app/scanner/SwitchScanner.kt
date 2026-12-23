@@ -144,6 +144,9 @@ fun rememberSwitchScanner(
         if (!state.enabled || state.paused || !state.autoMode) return@LaunchedEffect
         while (true) {
             delay(state.intervalMs)
+            // Only the screen in front advances, so a transition never runs
+            // two scanning timers with audible feedback at the same time.
+            if (!SwitchInputRouter.isActiveScanner(state)) continue
             state.next()
             feedback.tick(latestSettings)
         }
@@ -153,6 +156,7 @@ fun rememberSwitchScanner(
     LaunchedEffect(state.enabled) {
         if (!state.enabled) return@LaunchedEffect
         SwitchInputRouter.commands.collect { command ->
+            if (!SwitchInputRouter.isActiveScanner(state)) return@collect
             if (state.paused) {
                 // Any switch press resumes a paused scan instead of selecting.
                 state.resume()
@@ -199,7 +203,7 @@ fun rememberSwitchScanner(
 
     // One press must be handled by exactly one scanner.
     DisposableEffect(state.enabled) {
-        val unregister = if (state.enabled) SwitchInputRouter.registerInAppScanner() else null
+        val unregister = if (state.enabled) SwitchInputRouter.registerInAppScanner(state) else null
         onDispose { unregister?.invoke() }
     }
 

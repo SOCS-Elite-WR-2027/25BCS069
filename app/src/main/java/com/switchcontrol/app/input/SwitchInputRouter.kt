@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * Process-wide bus between switch input (accessibility key filter or the app
@@ -25,20 +26,28 @@ object SwitchInputRouter {
     private val _lastInput = MutableStateFlow<InputActivity?>(null)
     val lastInput: StateFlow<InputActivity?> = _lastInput.asStateFlow()
 
-    private val activeScanners = java.util.concurrent.atomic.AtomicInteger(0)
+    private val activeScanners = CopyOnWriteArrayList<Any>()
 
     /**
      * True while a screen in the app runs its own scanning. The accessibility
      * service's global scanner checks this so one press is never handled twice.
      */
     val inAppScanActive: Boolean
-        get() = activeScanners.get() > 0
+        get() = activeScanners.isNotEmpty()
 
-    /** Registers a screen scanner; invoke the returned function when it leaves. */
-    fun registerInAppScanner(): () -> Unit {
-        activeScanners.incrementAndGet()
-        return { activeScanners.updateAndGet { count -> (count - 1).coerceAtLeast(0) } }
+    /**
+     * Registers [owner] as an in-app scanner; invoke the returned function when
+     * it leaves composition. The most recently registered scanner is the active
+     * one, so a single press is handled by exactly one screen even during a
+     * navigation transition where two screens are briefly composed.
+     */
+    fun registerInAppScanner(owner: Any): () -> Unit {
+        activeScanners.add(owner)
+        return { activeScanners.remove(owner) }
     }
+
+    /** True when [owner] is the scanner that should handle switch input now. */
+    fun isActiveScanner(owner: Any): Boolean = activeScanners.lastOrNull() === owner
 
     fun emit(command: SwitchCommand) {
         _commands.tryEmit(command)
