@@ -75,4 +75,18 @@ class ScanEngineTest {
         scanner.next()
         assertEquals(setOf(0, 1), scanner.highlight().itemIndices)
     }
+
+    @Test
+    fun `empty group sequence stays safe`() {
+        val scanner = GroupScanEngine(itemCount = 0, groupSize = 3)
+
+        assertTrue(scanner.highlight().itemIndices.isEmpty())
+        assertNull(scanner.select())
+
+        scanner.next()
+        scanner.previous()
+
+        assertTrue(scanner.highlight().itemIndices.isEmpty())
+        assertNull(scanner.select())
+    }
 }

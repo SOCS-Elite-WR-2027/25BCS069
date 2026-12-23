@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material3.AlertDialog
@@ -30,6 +31,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -209,41 +211,85 @@ fun ScanStatusBar(
         ScanPhase.COLUMN -> "Choose an item"
         ScanPhase.ITEM -> "Choose an option"
     }
+    val total = scanner.itemCount
+    val position = index?.plus(1)
+    val active = scanner.enabled && !scanner.paused
+
     Surface(
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surfaceVariant,
         modifier = modifier.fillMaxWidth()
     ) {
-        Row(
-            modifier = Modifier.padding(start = Spacing.lg, end = 6.dp, top = Spacing.sm, bottom = Spacing.sm),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(12.dp)
-                    .background(
-                        if (scanner.paused || !scanner.enabled) MaterialTheme.colorScheme.outline
-                        else MaterialTheme.colorScheme.secondary,
-                        CircleShape
-                    )
+        Column(
+            modifier = Modifier.padding(
+                start = Spacing.lg,
+                end = 6.dp,
+                top = Spacing.sm,
+                bottom = Spacing.md
             )
-            Spacer(Modifier.width(Spacing.md))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = if (scanner.paused) "Scanning paused" else label,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(12.dp)
+                        .background(
+                            if (active) MaterialTheme.colorScheme.secondary
+                            else MaterialTheme.colorScheme.outline,
+                            CircleShape
+                        )
                 )
-                Text(
-                    text = if (scanner.enabled) "$phase · every ${formatSeconds(scanner.intervalMs)}" else "Enable scanning in Settings",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Spacer(Modifier.width(Spacing.md))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = when {
+                            !scanner.enabled -> "Scanning off"
+                            scanner.paused -> "Scanning paused"
+                            index == null -> "Nothing to scan"
+                            else -> label
+                        },
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = if (!scanner.enabled) {
+                            "Enable scanning in Settings"
+                        } else {
+                            buildString {
+                                append(phase)
+                                append(" · every ")
+                                append(formatSeconds(scanner.intervalMs))
+                                if (position != null && total > 0) {
+                                    append(" · $position of $total")
+                                }
+                            }
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                IconButton(onClick = { scanner.togglePause() }, enabled = scanner.enabled) {
+                    Icon(
+                        imageVector = if (scanner.paused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                        contentDescription = if (scanner.paused) "Resume scanning" else "Pause scanning"
+                    )
+                }
+                IconButton(onClick = { scanner.reset() }, enabled = scanner.enabled) {
+                    Icon(
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = "Restart scanning from the first option"
+                    )
+                }
             }
-            IconButton(onClick = { scanner.togglePause() }, enabled = scanner.enabled) {
-                Icon(
-                    imageVector = if (scanner.paused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
-                    contentDescription = if (scanner.paused) "Resume scanning" else "Pause scanning"
+            if (scanner.enabled && total > 0) {
+                Spacer(Modifier.height(Spacing.sm))
+                LinearProgressIndicator(
+                    progress = { (position ?: 0).toFloat() / total },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(end = Spacing.md),
+                    color = if (active) MaterialTheme.colorScheme.secondary
+                    else MaterialTheme.colorScheme.outline,
+                    trackColor = MaterialTheme.colorScheme.surface
                 )
             }
         }

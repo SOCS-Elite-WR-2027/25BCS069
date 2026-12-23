@@ -1,5 +1,6 @@
 package com.switchcontrol.app.scanner
 
+import android.os.SystemClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -137,6 +138,7 @@ fun rememberSwitchScanner(
     val state = remember { SwitchScannerState() }
     val feedback = remember { FeedbackManager(context) }
     val announcer = remember { SpeechAnnouncer(context) }
+    val activationGuard = remember { ActivationGuard() }
 
     val latestSettings by rememberUpdatedState(settings)
     val latestSelect by rememberUpdatedState(onSelect)
@@ -179,6 +181,11 @@ fun rememberSwitchScanner(
             }
             when (command) {
                 SwitchCommand.Select -> {
+                    // Ignore a duplicate activation inside the cooldown window
+                    // completely: no second sound and no second action.
+                    if (!activationGuard.allow(SystemClock.elapsedRealtime())) {
+                        return@collect
+                    }
                     val selected = state.select()
                     if (selected != null) {
                         feedback.confirm(latestSettings)
