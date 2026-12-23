@@ -414,7 +414,7 @@ function render(keepScan = false) {
 
   document.body.classList.toggle('locked', current === 'login');
   $('#rail').innerHTML = current === 'login' ? '' : railView();
-  $('#screen').innerHTML = `${statusBanner()}${screenView()}`;
+  $('#screen').innerHTML = `${statusBanner()}${backButton()}${screenView()}`;
   $('#modal-root').innerHTML = modal ? modalView() : '';
 
   setupScanner();
@@ -447,6 +447,17 @@ function screenView() {
     case 'conversation': return screenConversation(conversationAddress);
     default: return screenDashboard();
   }
+}
+
+/**
+ * Way back from any sub-screen. The side rail already navigates on wide
+ * windows, but on a phone the dashboard is the hub and needs an explicit
+ * return control (also usable with one switch).
+ */
+function backButton() {
+  if (['dashboard', 'login', 'conversation'].includes(current)) return '';
+  return `<button class="ghost" style="margin-bottom:12px" data-scan
+    data-action="nav" data-screen="dashboard">← Back to dashboard</button>`;
 }
 
 function statusBanner() {
