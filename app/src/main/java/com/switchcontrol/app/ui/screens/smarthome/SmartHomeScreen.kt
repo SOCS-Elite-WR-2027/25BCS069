@@ -46,6 +46,7 @@ import com.switchcontrol.app.ui.components.ScreenScaffold
 import com.switchcontrol.app.ui.components.SectionCard
 import com.switchcontrol.app.ui.components.SettingToggleRow
 import com.switchcontrol.app.ui.components.StatusChip
+import com.switchcontrol.app.ui.components.SwitchActionDialog
 import com.switchcontrol.app.ui.settings.SettingsViewModel
 import com.switchcontrol.app.ui.smarthome.SmartHomeViewModel
 import com.switchcontrol.app.ui.theme.SuccessContainerLight
@@ -68,6 +69,7 @@ fun SmartHomeScreen(
     var token by remember(settings.smartHomeToken) { mutableStateOf(settings.smartHomeToken) }
     var demo by remember(settings.smartHomeDemoMode) { mutableStateOf(settings.smartHomeDemoMode) }
     var showConfig by remember { mutableStateOf(false) }
+    var pendingDevice by remember { mutableStateOf<SmartDevice?>(null) }
 
     LifecycleResumeEffect(settings.smartHomeUrl, settings.smartHomeToken, settings.smartHomeDemoMode) {
         viewModel.refresh(settings)
@@ -76,10 +78,10 @@ fun SmartHomeScreen(
 
     val scanner = rememberSwitchScanner(
         itemCount = devices.size,
-        enabled = settings.appScanningEnabled,
+        enabled = settings.appScanningEnabled && pendingDevice == null,
         settings = settings,
         labels = devices.map { it.name },
-        onSelect = { index -> devices.getOrNull(index)?.let { viewModel.toggle(it, settings) } }
+        onSelect = { index -> devices.getOrNull(index)?.let { pendingDevice = it } }
     )
 
     ScreenScaffold(title = "Smart home", onBack = onBack) { padding ->
@@ -146,6 +148,34 @@ fun SmartHomeScreen(
             }
 
             if (devices.isNotEmpty()) {
+                item {
+                    SectionCard(title = "Overview", icon = Icons.Rounded.Home) {
+                        Text(
+                            "${devices.size} devices · ${devices.count { it.isOn }} on",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            listOf("light" to "lights", "fan" to "fans", "climate" to "climate", "switch" to "plugs")
+                                .joinToString(" · ") { (domain, label) ->
+                                    "${devices.count { it.domain == domain }} $label"
+                                },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            if (status == SmartHomeStatus.Demo) {
+                                "All devices are simulated; no real home is controlled."
+                            } else {
+                                "Devices come from your Home Assistant server."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
                 item { ScanStatusBar(scanner = scanner, labels = devices.map { it.name }) }
 
                 itemsIndexed(devices, key = { _, device -> device.entityId }) { index, device ->
@@ -156,10 +186,12 @@ fun SmartHomeScreen(
                         subtitle = buildString {
                             append(if (device.simulated) "Simulated" else "Home Assistant")
                             append(" · ")
-                            append(if (device.isOn) "On" else "Off")
+                            append(deviceTypeLabel(device.domain))
+                            append(" · ")
+                            append(device.state)
                         },
                         icon = iconFor(device),
-                        onClick = { viewModel.toggle(device, settings) },
+                        onClick = { pendingDevice = device },
                         highlightedColor = if (device.isOn) {
                             MaterialTheme.colorScheme.secondaryContainer
                         } else {
@@ -258,6 +290,25 @@ fun SmartHomeScreen(
             }
         }
     }
+
+    val device = pendingDevice
+    if (device != null) {
+        SwitchActionDialog(
+            title = "${if (device.isOn) "Turn off" else "Turn on"} ${device.name}?",
+            message = if (device.simulated) {
+                "Simulated device - no real home is changed."
+            } else {
+                "This is sent to your Home Assistant server."
+            },
+            options = listOf("Cancel", if (device.isOn) "Turn off" else "Turn on"),
+            settings = settings,
+            onDismiss = { pendingDevice = null },
+            onSelect = { index ->
+                pendingDevice = null
+                if (index == 1) viewModel.toggle(device, settings)
+            }
+        )
+    }
 }
 
 private fun iconFor(device: SmartDevice) = when (device.domain) {
@@ -266,4 +317,12 @@ private fun iconFor(device: SmartDevice) = when (device.domain) {
     "climate" -> Icons.Rounded.AcUnit
     "switch" -> Icons.Rounded.Power
     else -> Icons.Rounded.Home
+}
+
+private fun deviceTypeLabel(domain: String): String = when (domain) {
+    "light" -> "Light"
+    "fan" -> "Fan"
+    "climate" -> "Climate"
+    "switch", "input_boolean" -> "Plug"
+    else -> "Device"
 }
