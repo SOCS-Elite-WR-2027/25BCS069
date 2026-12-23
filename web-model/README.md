@@ -31,16 +31,20 @@ No build step, server, dependency or network access is required.
 
 | Area | Interactive in the model |
 |---|---|
-| Dashboard | Welcome hero, start/pause scanning, feature cards, status chips |
-| Messages | Recipient picker, phrase categories, custom message, A–Z scanning keyboard with word prediction, sentence starters, spelling fix, speak preview, demo conversations, send confirmation |
+| Sign in | Optional local PIN lock (guest when no PIN), unlock, reset, sign out |
+| Dashboard | Welcome hero, start/pause scanning, faster/slower scan, feature cards, status chips |
+| Messages | Recipient picker, phrase search, favourite phrases, phrase categories, custom message, A–Z scanning keyboard with word prediction, sentence starters, spelling fix, speak preview, demo conversations, send confirmation |
 | Calls | Contact list, dial pad, confirmation, simulated call status with cancel |
 | Smart home | Grouped devices, per-type controls (power, brightness, fan speed, temperature), automation presets |
 | Media | Demo player with progress, play/pause, next/previous, volume and mute |
 | Emergency | Contact configuration, predefined messages, preview, practice mode, confirmation, simulated call |
 | Settings | Theme, text size, button size, high contrast, reduced motion, switch key, scan speed and direction, sound and speech |
-| Profile | Display name, stored-preference summary, reset with confirmation |
+| Profile | Display name, stored-preference summary, PIN management, reset with confirmation |
+| Scan bar | Position, progress, pause, restart and read-aloud |
 
-Preferences are saved in `localStorage` and restored on the next visit.
+Preferences are saved in `localStorage` and restored on the next visit. The
+optional PIN is stored only as a salted hash; it is a convenience lock for this
+demo, not encryption of the stored data.
 
 ## What is simulated
 

@@ -160,6 +160,8 @@ body.reduced-motion *::after {
   #rail { display: flex; }
 }
 
+body.locked #rail { display: none !important; }
+
 .rail-item {
   display: flex; flex-direction: column; align-items: center; gap: 2px;
   min-height: calc(52px * var(--control-scale));

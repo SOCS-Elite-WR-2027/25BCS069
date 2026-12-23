@@ -124,6 +124,9 @@ const DEFAULTS = {
   speechVolume: 1,
   displayName: '',
   customPhrases: [],
+  favoritePhrases: [],
+  pinSalt: '',
+  pinHash: '',
   emergencyContactName: '',
   emergencyContactNumber: ''
 };
@@ -133,6 +136,7 @@ function loadSettings() {
     const raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
     const merged = Object.assign({}, DEFAULTS, raw);
     if (!Array.isArray(merged.customPhrases)) merged.customPhrases = [];
+    if (!Array.isArray(merged.favoritePhrases)) merged.favoritePhrases = [];
     return merged;
   } catch {
     return Object.assign({}, DEFAULTS);
@@ -167,6 +171,11 @@ let messageText = 'Hello.';
 let recipient = { number: '', name: '' };
 let demoMode = true;
 let conversations = clone(SEED_CONVERSATIONS);
+let phraseQuery = '';
+
+let unlocked = !settings.pinHash;
+let loginPin = '';
+let loginError = '';
 
 let devices = clone(SEED_DEVICES);
 let dialNumber = '';
@@ -213,6 +222,39 @@ function settingLabel(key) {
     case 'speechVolume': return `${Math.round(settings.speechVolume * 100)}%`;
     default: return String(settings[key] ?? '');
   }
+}
+
+/* ------------------------- local PIN lock ----------------------- */
+
+function newSalt() {
+  const bytes = new Uint8Array(16);
+  if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(bytes);
+  else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  return Array.from(bytes).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function fallbackHash(text) {
+  let hash = 2166136261;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0).toString(16);
+}
+
+async function hashPin(pin, salt) {
+  const input = `${salt}:${pin}`;
+  if (window.crypto && crypto.subtle && window.TextEncoder) {
+    try {
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
+      return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+    } catch { /* fall through */ }
+  }
+  return fallbackHash(input);
+}
+
+function isValidPin(pin) {
+  return /^\d{4,8}$/.test(pin);
 }
 
 /* --------------------------- feedback --------------------------- */
@@ -370,7 +412,8 @@ function render(keepScan = false) {
   const previousCount = scanner.items.length;
   const previousIndex = scanner.index;
 
-  $('#rail').innerHTML = railView();
+  document.body.classList.toggle('locked', current === 'login');
+  $('#rail').innerHTML = current === 'login' ? '' : railView();
   $('#screen').innerHTML = `${statusBanner()}${screenView()}`;
   $('#modal-root').innerHTML = modal ? modalView() : '';
 
@@ -400,6 +443,7 @@ function screenView() {
     case 'emergency': return screenEmergency();
     case 'settings': return screenSettings();
     case 'profile': return screenProfile();
+    case 'login': return screenLogin();
     case 'conversation': return screenConversation(conversationAddress);
     default: return screenDashboard();
   }
@@ -429,6 +473,7 @@ function modalView() {
   if (!modal) return '';
   if (modal.type === 'keyboard') return keyboardModal();
   if (modal.type === 'dial') return dialModal();
+  if (modal.type === 'pin') return pinModal();
 
   return `<div class="backdrop">
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
@@ -464,6 +509,15 @@ function screenDashboard() {
       </div>
     </section>
 
+    <div class="row">
+      <button class="btn secondary" style="flex:1" data-scan data-action="scan-faster">
+        Faster scan · ${formatSeconds(settings.scanIntervalMs)}
+      </button>
+      <button class="btn secondary" style="flex:1" data-scan data-action="scan-slower">
+        Slower scan · ${formatSeconds(settings.scanIntervalMs)}
+      </button>
+    </div>
+
     ${FEATURES.map((f) => `
       <button class="card" data-scan data-action="nav" data-screen="${f.screen}">
         <span class="card-icon" aria-hidden="true">${f.icon}</span>
@@ -478,9 +532,27 @@ function screenDashboard() {
 /* -------------------------- messages --------------------------- */
 
 function phraseGroups() {
-  const groups = Object.entries(PHRASE_GROUPS).map(([label, phrases]) => ({ label, phrases }));
+  const base = Object.entries(PHRASE_GROUPS).map(([label, phrases]) => ({ label, phrases: phrases.slice() }));
   const custom = (settings.customPhrases || []).filter(Boolean);
-  if (custom.length) groups.push({ label: 'My phrases', phrases: custom });
+  if (custom.length) base.push({ label: 'My phrases', phrases: custom });
+
+  const favourites = settings.favoritePhrases || [];
+  const favouritePhrases = [...new Set(base.flatMap((g) => g.phrases).filter((p) => favourites.includes(p)))];
+  let groups = base;
+  if (favouritePhrases.length) {
+    groups = [{ label: 'Favourites', phrases: favouritePhrases }].concat(
+      base
+        .map((g) => ({ label: g.label, phrases: g.phrases.filter((p) => !favourites.includes(p)) }))
+        .filter((g) => g.phrases.length)
+    );
+  }
+
+  const query = phraseQuery.trim().toLowerCase();
+  if (query) {
+    groups = groups
+      .map((g) => ({ label: g.label, phrases: g.phrases.filter((p) => p.toLowerCase().includes(query)) }))
+      .filter((g) => g.phrases.length);
+  }
   return groups;
 }
 
@@ -511,6 +583,8 @@ function screenMessages() {
         <div><h2>Message preview</h2><div class="section-sub">Compose with touch, keyboard or one switch</div></div>
       </div>
       <textarea class="field" data-bind="messageText" aria-label="Message">${esc(messageText)}</textarea>
+      <input id="phrase-search" class="field" data-bind="phraseQuery" value="${esc(phraseQuery)}"
+        placeholder="Search phrases" aria-label="Search phrases">
       <button class="btn secondary" data-scan data-action="keyboard-open">⌨ Type with keyboard</button>
     </div>
 
@@ -520,7 +594,7 @@ function screenMessages() {
         <button class="card" data-scan data-action="phrase" data-text="${esc(phrase)}">
           <span class="card-icon" aria-hidden="true">✉</span>
           <span class="card-body">
-            <span class="card-title">${esc(phrase)}</span>
+            <span class="card-title">${settings.favoritePhrases.includes(phrase) ? '★ ' : ''}${esc(phrase)}</span>
             <span class="card-sub">${esc(group.label)}</span>
           </span>
         </button>`).join('')}`).join('')}
@@ -531,6 +605,9 @@ function screenMessages() {
     </button>
     <button class="btn secondary" data-scan data-action="save-phrase">Save message as my phrase</button>
     <button class="btn secondary" data-scan data-action="clear-phrases">Clear my phrases</button>
+    <button class="btn secondary" data-scan data-action="fav-toggle">
+      ${settings.favoritePhrases.includes(messageText.trim()) ? 'Remove from favourites' : 'Favourite this message'}
+    </button>
 
     <div class="group-label">Conversations</div>
     ${conversations.length ? conversations.map((conversation) => `
@@ -732,6 +809,82 @@ function dialModal() {
       </div>
     </div>
   </div>`;
+}
+
+/* --------------------------- PIN modals ------------------------ */
+
+function pinModal() {
+  const m = modal;
+  const extra = m.stage === 'enter' ? 'Continue' : 'Save PIN';
+  return `<div class="backdrop">
+    <div class="modal" role="dialog" aria-modal="true" aria-label="Set PIN">
+      <h2>${m.stage === 'enter' ? 'Choose a PIN' : 'Confirm your PIN'}</h2>
+      <p class="small">4 to 8 digits. Asked for at launch to unlock the app.</p>
+      <p style="font-size:1.5rem;letter-spacing:.3em;min-height:1.4em">${'•'.repeat(m.pin.length) || 'Enter PIN'}</p>
+      ${m.error ? `<p class="chip bad">${esc(m.error)}</p>` : ''}
+      <div class="key-grid">
+        ${[...'1234567890'].map((key) => `<button class="key" data-scan data-action="pin-modal-digit" data-key="${key}">${key}</button>`).join('')}
+      </div>
+      <div class="row">
+        <button class="key" style="flex:1" data-scan data-action="pin-modal-delete">Delete</button>
+        <button class="key" style="flex:1" data-scan data-action="pin-modal-next">${extra}</button>
+        <button class="key" style="flex:1" data-scan data-action="modal-close">Cancel</button>
+      </div>
+      <p class="small">A local convenience lock, not encryption. Only a salted hash is stored.</p>
+    </div>
+  </div>`;
+}
+
+async function unlockWithPin() {
+  if (!isValidPin(loginPin)) {
+    loginError = 'Use 4 to 8 digits.';
+    render(true);
+    return;
+  }
+  const hash = await hashPin(loginPin, settings.pinSalt);
+  if (hash === settings.pinHash) {
+    unlocked = true;
+    loginPin = '';
+    loginError = '';
+    go('dashboard');
+  } else {
+    loginError = 'That PIN is not correct.';
+    loginPin = '';
+    render(true);
+  }
+}
+
+async function advancePinSetup() {
+  if (!modal || modal.type !== 'pin') return;
+  if (!isValidPin(modal.pin)) {
+    modal.error = 'Use 4 to 8 digits.';
+    render(true);
+    return;
+  }
+  if (modal.stage === 'enter') {
+    modal.first = modal.pin;
+    modal.pin = '';
+    modal.stage = 'confirm';
+    modal.error = '';
+    render(true);
+    return;
+  }
+  if (modal.pin !== modal.first) {
+    modal.error = 'The PINs do not match. Start again.';
+    modal.stage = 'enter';
+    modal.first = '';
+    modal.pin = '';
+    render(true);
+    return;
+  }
+  const salt = newSalt();
+  const hash = await hashPin(modal.pin, salt);
+  settings.pinSalt = salt;
+  settings.pinHash = hash;
+  saveSettings();
+  unlocked = true;
+  modal = null;
+  showStatus('PIN saved. It will be asked for at launch.');
 }
 
 /* ------------------------- smart home -------------------------- */
@@ -956,6 +1109,29 @@ function screenSettings() {
   </div>`;
 }
 
+/* ---------------------------- login ---------------------------- */
+
+function screenLogin() {
+  return `
+  <div class="stack">
+    <h1>Sign in</h1>
+    <div class="section">
+      <h2>Welcome back${settings.displayName ? `, ${esc(settings.displayName)}` : ''}</h2>
+      <p class="small">Enter your PIN to unlock the working model.</p>
+      <p style="font-size:1.5rem;letter-spacing:.3em;min-height:1.4em">${'•'.repeat(loginPin.length) || 'Enter PIN'}</p>
+      <p class="small">${loginPin.length} of 8 digits</p>
+      ${loginError ? `<p class="chip bad">${esc(loginError)}</p>` : ''}
+    </div>
+    <div class="key-grid">
+      ${[...'1234567890'].map((key) => `<button class="key" data-scan data-action="pin-digit" data-key="${key}">${key}</button>`).join('')}
+    </div>
+    <button class="btn secondary" data-scan data-action="pin-delete">Delete</button>
+    <button class="btn" data-scan data-action="pin-unlock">Unlock</button>
+    <button class="btn secondary" data-scan data-action="pin-reset">Reset app lock</button>
+    <p class="small">A local convenience lock, not encryption. The PIN is stored only as a salted hash.</p>
+  </div>`;
+}
+
 /* ---------------------------- profile -------------------------- */
 
 function screenProfile() {
@@ -986,9 +1162,13 @@ function screenProfile() {
       <div class="summary-row"><span>Text size</span><span>${Math.round(settings.fontScale * 100)}%</span></div>
       <div class="summary-row"><span>Button size</span><span>${Math.round(settings.buttonScale * 100)}%</span></div>
       <div class="summary-row"><span>Saved phrases</span><span>${settings.customPhrases.length}</span></div>
+      <div class="summary-row"><span>App lock</span><span>${settings.pinHash ? 'PIN at launch' : 'Off'}</span></div>
       <p class="small">Saved with localStorage and restored on the next visit.</p>
     </div>
 
+    <button class="btn secondary" data-scan data-action="pin-setup">Set or change PIN</button>
+    <button class="btn secondary" data-scan data-action="pin-remove">Remove app lock</button>
+    <button class="btn secondary" data-scan data-action="lock-now">Lock now</button>
     <button class="btn danger" data-scan data-action="profile-reset">Reset profile</button>
   </div>`;
 }
@@ -1003,6 +1183,16 @@ document.addEventListener('input', (event) => {
 
   if (bind === 'messageText') { messageText = value; return; }
   if (bind === 'recipientNumber') { recipient.number = value; return; }
+  if (bind === 'phraseQuery') {
+    phraseQuery = value;
+    render(true);
+    const search = document.getElementById('phrase-search');
+    if (search) {
+      search.focus();
+      search.setSelectionRange(search.value.length, search.value.length);
+    }
+    return;
+  }
 
   if (bind.startsWith('setting:')) {
     const key = bind.slice('setting:'.length);
@@ -1329,6 +1519,133 @@ function handleAction(action, data, el) {
       });
       break;
 
+    case 'scan-faster':
+      settings.scanIntervalMs = Math.max(500, settings.scanIntervalMs - 500);
+      saveSettings();
+      applySettings();
+      render(true);
+      break;
+
+    case 'scan-slower':
+      settings.scanIntervalMs = Math.min(10000, settings.scanIntervalMs + 500);
+      saveSettings();
+      applySettings();
+      render(true);
+      break;
+
+    case 'read-aloud': {
+      const el = scanner.items[scanner.index];
+      const spoken = scanner.paused
+        ? 'Scanning paused.'
+        : scanner.items.length
+          ? `Option ${scanner.index + 1} of ${scanner.items.length}: ${labelOf(el)}.`
+          : 'Nothing to scan.';
+      speak(spoken);
+      break;
+    }
+
+    case 'fav-toggle': {
+      const phrase = messageText.trim();
+      if (!phrase) { showStatus('Type a message first.'); break; }
+      settings.favoritePhrases = settings.favoritePhrases.includes(phrase)
+        ? settings.favoritePhrases.filter((p) => p !== phrase)
+        : [...settings.favoritePhrases, phrase];
+      saveSettings();
+      showStatus(
+        settings.favoritePhrases.includes(phrase)
+          ? 'Added to favourites.'
+          : 'Removed from favourites.'
+      );
+      break;
+    }
+
+    case 'pin-digit':
+      if (loginPin.length < 8) {
+        loginPin += data.key;
+        loginError = '';
+        render(true);
+      }
+      break;
+
+    case 'pin-delete':
+      loginPin = loginPin.slice(0, -1);
+      render(true);
+      break;
+
+    case 'pin-unlock':
+      unlockWithPin();
+      break;
+
+    case 'pin-reset':
+      openDialog({
+        title: 'Reset app lock?',
+        message: 'The PIN will be removed and the app will open without it. Your settings are kept.',
+        options: ['Cancel', 'Reset app lock'],
+        onSelect: (index) => {
+          if (index === 1) {
+            settings.pinHash = '';
+            settings.pinSalt = '';
+            saveSettings();
+            unlocked = true;
+            loginPin = '';
+            go('dashboard');
+          }
+        }
+      });
+      break;
+
+    case 'pin-modal-digit':
+      if (modal && modal.type === 'pin' && modal.pin.length < 8) {
+        modal.pin += data.key;
+        modal.error = '';
+        render(true);
+      }
+      break;
+
+    case 'pin-modal-delete':
+      if (modal && modal.type === 'pin') {
+        modal.pin = modal.pin.slice(0, -1);
+        render(true);
+      }
+      break;
+
+    case 'pin-modal-next':
+      advancePinSetup();
+      break;
+
+    case 'pin-setup':
+      modal = { type: 'pin', stage: 'enter', first: '', pin: '', error: '' };
+      render();
+      break;
+
+    case 'pin-remove':
+      openDialog({
+        title: 'Remove app lock?',
+        message: 'The PIN will be deleted and the app will open without it.',
+        options: ['Cancel', 'Remove app lock'],
+        onSelect: (index) => {
+          if (index === 1) {
+            settings.pinHash = '';
+            settings.pinSalt = '';
+            saveSettings();
+            showStatus('App lock removed.');
+          }
+        }
+      });
+      break;
+
+    case 'lock-now':
+      if (settings.pinHash) {
+        unlocked = false;
+        loginPin = '';
+        loginError = '';
+        go('login');
+      } else {
+        modal = { type: 'pin', stage: 'enter', first: '', pin: '', error: '' };
+        render();
+      }
+      break;
+
     case 'modal-option': {
       const callback = modal && modal.onSelect;
       const index = Number(data.index);
@@ -1399,4 +1716,5 @@ if (darkScheme && darkScheme.addEventListener) {
 }
 
 applySettings();
+current = unlocked ? 'dashboard' : 'login';
 render();
