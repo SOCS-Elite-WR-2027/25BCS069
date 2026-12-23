@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -89,7 +90,7 @@ fun ScanSpeedScreen(
                             },
                             modifier = Modifier
                                 .weight(1f)
-                                .height(72.dp)
+                                .heightIn(min = 72.dp)
                         ) {
                             Column(
                                 modifier = Modifier.padding(8.dp),

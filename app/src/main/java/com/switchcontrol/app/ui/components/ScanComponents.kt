@@ -41,7 +41,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -89,7 +91,9 @@ fun AccessibleCard(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = Sizes.minCard * controlScale)
+            .focusRing(shape)
             .semantics {
+                role = Role.Button
                 if (highlighted) stateDescription = "Highlighted"
             }
     ) {
@@ -188,6 +192,7 @@ fun LargeActionButton(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = Sizes.minAction * controlScale)
+            .focusRing(shape)
             .border(
                 width = if (highlighted) Sizes.highlightBorder else 0.dp,
                 color = if (highlighted) MaterialTheme.colorScheme.primary else Color.Transparent,

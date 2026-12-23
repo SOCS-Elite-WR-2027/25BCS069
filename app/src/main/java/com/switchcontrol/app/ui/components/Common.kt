@@ -177,13 +177,15 @@ fun BigControlButton(
     subtitle: String? = null
 ) {
     val controlScale = LocalControlScale.current
+    val shape = RoundedCornerShape(Radius.lg)
     Button(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = Sizes.minAction * controlScale),
-        shape = RoundedCornerShape(Radius.lg),
+            .heightIn(min = Sizes.minAction * controlScale)
+            .focusRing(shape),
+        shape = shape,
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
             contentColor = contentColor
@@ -220,12 +222,15 @@ fun ControlTile(
     container: Color = MaterialTheme.colorScheme.surface
 ) {
     val controlScale = LocalControlScale.current
+    val shape = RoundedCornerShape(Radius.lg)
     Surface(
         onClick = onClick,
         enabled = enabled,
-        shape = RoundedCornerShape(Radius.lg),
+        shape = shape,
         color = container,
-        modifier = modifier.heightIn(min = Sizes.minTouchTarget * controlScale)
+        modifier = modifier
+            .heightIn(min = Sizes.minTouchTarget * controlScale)
+            .focusRing(shape)
     ) {
         Column(
             modifier = Modifier
@@ -261,10 +266,12 @@ fun SettingToggleRow(
     icon: ImageVector? = null,
     enabled: Boolean = true
 ) {
+    val shape = RoundedCornerShape(Radius.md)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(Radius.md))
+            .clip(shape)
+            .focusRing(shape)
             .clickable(enabled = enabled) { onCheckedChange(!checked) }
             .padding(vertical = 10.dp, horizontal = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically
@@ -301,10 +308,12 @@ fun SettingNavRow(
     icon: ImageVector? = null,
     trailing: String? = null
 ) {
+    val shape = RoundedCornerShape(Radius.md)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(Radius.md))
+            .clip(shape)
+            .focusRing(shape)
             .clickable(onClick = onClick)
             .padding(vertical = Spacing.md, horizontal = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically
