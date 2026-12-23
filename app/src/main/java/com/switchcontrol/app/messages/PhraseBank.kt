@@ -19,6 +19,13 @@ data class PhraseGroup(
  * reach the right kind of sentence quickly. Custom phrases saved by the user
  * appear in their own group.
  */
+/** Bounds that keep user-entered text from growing without limit. */
+object TextLimits {
+    const val MAX_DISPLAY_NAME = 60
+    const val MAX_PHRASES = 50
+    const val MAX_PHRASE_LENGTH = 200
+}
+
 object PhraseBank {
 
     val defaults: Map<PhraseCategory, List<String>> = linkedMapOf(
@@ -50,10 +57,21 @@ object PhraseBank {
 
     fun groups(custom: Set<String> = emptySet()): List<PhraseGroup> = buildList {
         defaults.forEach { (category, phrases) -> add(PhraseGroup(category, phrases)) }
-        if (custom.isNotEmpty()) {
-            add(PhraseGroup(PhraseCategory.MY_PHRASES, custom.sorted()))
+        val safeCustom = sanitize(custom)
+        if (safeCustom.isNotEmpty()) {
+            add(PhraseGroup(PhraseCategory.MY_PHRASES, safeCustom))
         }
     }
+
+    /** Trims, drops blanks and enforces the storage limits. */
+    fun sanitize(custom: Set<String>): List<String> =
+        custom.asSequence()
+            .map { it.trim().take(TextLimits.MAX_PHRASE_LENGTH) }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .take(TextLimits.MAX_PHRASES)
+            .sorted()
+            .toList()
 
     /** Flattened phrase list; the index is the order used by the scanner. */
     fun all(custom: Set<String> = emptySet()): List<String> =

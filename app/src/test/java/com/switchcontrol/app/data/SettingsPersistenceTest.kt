@@ -98,6 +98,19 @@ class SettingsPersistenceTest {
     }
 
     @Test
+    fun `oversized or blank phrases and names are cleaned`() {
+        val preferences = mutablePreferencesOf(
+            SettingsKeys.CUSTOM_PHRASES to setOf("  ", "  hello  ", "x".repeat(500)),
+            SettingsKeys.DISPLAY_NAME to "y".repeat(500)
+        )
+
+        val settings = preferences.toAppSettings()
+
+        assertEquals(60, settings.displayName.length)
+        assertEquals(setOf("hello", "x".repeat(200)), settings.customPhrases)
+    }
+
+    @Test
     fun `unknown enum names fall back instead of crashing`() {
         val preferences = mutablePreferencesOf(
             SettingsKeys.THEME_MODE to "NEON",

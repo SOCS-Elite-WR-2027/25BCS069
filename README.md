@@ -148,6 +148,8 @@ The token is stored in the app's private DataStore. Use a restricted, revocable 
 - Screen content read by the accessibility service is processed in memory and never stored or transmitted.
 - Calls and messages go through Android's own telephony APIs. Network access happens only for the Home Assistant server you configure.
 
+See [docs/PRIVACY.md](docs/PRIVACY.md) for the full data-handling and deletion details.
+
 ## Known platform limits
 
 - Android does not let apps control other apps arbitrarily. Cross-app scanning needs the accessibility service and cannot operate the lock screen, secure fields, or screens that block accessibility.
