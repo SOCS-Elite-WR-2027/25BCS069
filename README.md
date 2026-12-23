@@ -33,8 +33,10 @@ Built with Kotlin, Jetpack Compose (Material 3), MVVM, Kotlin Coroutines/StateFl
 | Messages | Preset and custom messages, recipient picker, confirmed sending with the network's real sent receipt, optional inbox reading |
 | Media | Play/pause, next/previous via media keys; hardware volume control |
 | Smart home | Home Assistant REST integration (lights, fans, AC, switches) with a clearly-labelled demo mode |
-| Emergency | Contact configuration, confirmed call and emergency SMS, never triggered by one press |
-| Settings | Switch input, scanning, accessibility, appearance, smart home, emergency, reset |
+| Emergency | Contact configuration, predefined messages, preview, confirmed call and SMS, practice mode, never triggered by one press |
+| Settings | Switch input, scanning, accessibility, appearance, voice, smart home, emergency, reset |
+| Profile | Display name, summary of stored preferences, profile reset |
+| Text assistance | Word prediction, sentence starters, spelling fix and spoken preview while composing |
 
 ### Accessibility & design
 - Large targets (≥ 64 dp actions, 88 dp cards), large default type and a user text scale (85–160 %).
@@ -45,22 +47,36 @@ Built with Kotlin, Jetpack Compose (Material 3), MVVM, Kotlin Coroutines/StateFl
 
 ---
 
+## Demo walkthrough
+
+1. **First launch** – the onboarding explains scanning and selection, then lets you choose the switch key (Space/Enter) and scan speed. Everything on it is scannable.
+2. **Dashboard** – the highlight moves automatically; the hero button starts, pauses or resumes scanning, and a restart control is always available.
+3. **Messages** – try *Demo messaging* to explore conversations without SMS permission. Compose with the scannable A–Z keyboard: the first four scan items are suggestions (words, sentences, spelling), followed by letters, Space, Delete, **Speak** (text-to-speech preview) and Done. Sending always asks for confirmation.
+4. **Calls** – open the dial pad, enter a number, confirm. If the device has no telephony the call is clearly simulated.
+5. **Smart home** – adjust demo lights, fan, climate and plug, or run an automation preset.
+6. **Emergency** – preview the message, turn on practice mode to try the flow safely, and confirm before any call or SMS.
+7. **Settings / Profile** – change theme, text and button size, contrast, motion, voice speed and volume, and see everything that is stored.
+
+On a tablet or desktop-sized window the top-level screens show a side navigation rail instead of the dashboard hub.
+
+---
+
 ## Architecture
 
 ```
 app/src/main/java/com/switchcontrol/app/
 ├── accessibility/   AccessibilityService, node scanner, highlight overlay, cross-app scan controller
-├── calls/           Contacts provider access and call launcher
+├── calls/           Contacts provider, call launcher, CallService (system + simulated)
 ├── data/            DataStore settings repository
 ├── domain/          Models and repository interfaces
-├── input/           Switch key handling, debounce, input router, device monitor, vendor input interface
-├── media/           Media key and volume controller
-├── messages/        SMS sending/reading
-├── navigation/      Routes and NavHost
-├── scanner/         Reusable in-app scanning engines and Compose controller
+├── input/           Switch key handling, debounce, press interpreter, input router, device monitor, vendor input interface
+├── media/           Media keys, volume/mute controller and the demo player
+├── messages/        SMS transport, demo transport, phrase bank, word assistance, composer helpers
+├── navigation/      Routes, responsive width classes and NavHost
+├── scanner/         Reusable scanning engines (sequential, row-column, group), activation guard, Compose controller
 ├── service/         Scan session bridge, foreground service, notification
-├── smarthome/       Home Assistant client and repository
-├── ui/              Theme, components, ViewModels and screens (MVVM)
+├── smarthome/       Smart-device service, simulated transport, Home Assistant adapter and client
+├── ui/              Theme + design tokens, components, ViewModels, screens (MVVM), adaptive navigation rail
 └── utils/           Service locator, feedback, speech, formatters, permission helpers
 ```
 
@@ -94,6 +110,7 @@ Every external action reports what actually happened:
 ```
 
 The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
+The unsigned release APK is written to `app/build/outputs/apk/release/`.
 
 Install it:
 
