@@ -111,6 +111,8 @@ private fun SwitchNavGraph(
         composable(Route.Onboarding.path) {
             OnboardingScreen(
                 settings = settings,
+                settingsViewModel = settingsViewModel,
+                onOpenSettings = { navController.navigate(Route.Appearance.path) },
                 onFinish = {
                     settingsViewModel.update { it.copy(onboardingCompleted = true) }
                     navController.navigate(Route.Dashboard.path) {
