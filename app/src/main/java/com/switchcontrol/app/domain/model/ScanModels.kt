@@ -102,4 +102,9 @@ object ScanDefaults {
 
     const val MIN_GROUP_SIZE: Int = 2
     const val MAX_GROUP_SIZE: Int = 8
+
+    const val MIN_SPEECH_RATE: Float = 0.5f
+    const val MAX_SPEECH_RATE: Float = 2f
+    const val MIN_SPEECH_VOLUME: Float = 0f
+    const val MAX_SPEECH_VOLUME: Float = 1f
 }

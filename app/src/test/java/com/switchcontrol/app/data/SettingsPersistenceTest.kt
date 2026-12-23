@@ -42,6 +42,8 @@ class SettingsPersistenceTest {
             soundFeedback = false,
             vibrationFeedback = false,
             audioGuidance = true,
+            speechRate = 1.5f,
+            speechVolume = 0.6f,
             themeMode = ThemeMode.DARK,
             fontScale = 1.25f,
             buttonScale = 1.3f,
@@ -76,6 +78,8 @@ class SettingsPersistenceTest {
             SettingsKeys.GROUP_SIZE to 99,
             SettingsKeys.FONT_SCALE to 5f,
             SettingsKeys.BUTTON_SCALE to 5f,
+            SettingsKeys.SPEECH_RATE to 9f,
+            SettingsKeys.SPEECH_VOLUME to 9f,
             SettingsKeys.HIGHLIGHT_THICKNESS to 0
         )
 
@@ -87,6 +91,8 @@ class SettingsPersistenceTest {
         assertEquals(8, settings.groupSize)
         assertEquals(1.6f, settings.fontScale, 0.0001f)
         assertEquals(1.4f, settings.buttonScale, 0.0001f)
+        assertEquals(2f, settings.speechRate, 0.0001f)
+        assertEquals(1f, settings.speechVolume, 0.0001f)
         assertEquals(1, settings.highlightThicknessDp)
     }
 

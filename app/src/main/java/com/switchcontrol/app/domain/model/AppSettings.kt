@@ -21,6 +21,8 @@ data class AppSettings(
     val soundFeedback: Boolean = true,
     val vibrationFeedback: Boolean = true,
     val audioGuidance: Boolean = false,
+    val speechRate: Float = 1f,
+    val speechVolume: Float = 1f,
 
     // Appearance & accessibility
     val themeMode: ThemeMode = ThemeMode.SYSTEM,

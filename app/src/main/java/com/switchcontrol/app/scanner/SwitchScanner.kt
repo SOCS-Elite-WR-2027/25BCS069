@@ -219,7 +219,11 @@ fun rememberSwitchScanner(
             ScanPhase.COLUMN -> "Item. "
             ScanPhase.ITEM -> ""
         }
-        announcer.speak(prefix + label)
+        announcer.speak(
+            prefix + label,
+            rate = latestSettings.speechRate,
+            volume = latestSettings.speechVolume
+        )
     }
 
     // One press must be handled by exactly one scanner.

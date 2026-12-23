@@ -33,6 +33,8 @@ object SettingsKeys {
     val SOUND_FEEDBACK = booleanPreferencesKey("sound_feedback")
     val VIBRATION_FEEDBACK = booleanPreferencesKey("vibration_feedback")
     val AUDIO_GUIDANCE = booleanPreferencesKey("audio_guidance")
+    val SPEECH_RATE = floatPreferencesKey("speech_rate")
+    val SPEECH_VOLUME = floatPreferencesKey("speech_volume")
     val THEME_MODE = stringPreferencesKey("theme_mode")
     val FONT_SCALE = floatPreferencesKey("font_scale")
     val BUTTON_SCALE = floatPreferencesKey("button_scale")
@@ -77,6 +79,10 @@ fun Preferences.toAppSettings(): AppSettings {
         soundFeedback = this[SettingsKeys.SOUND_FEEDBACK] ?: defaults.soundFeedback,
         vibrationFeedback = this[SettingsKeys.VIBRATION_FEEDBACK] ?: defaults.vibrationFeedback,
         audioGuidance = this[SettingsKeys.AUDIO_GUIDANCE] ?: defaults.audioGuidance,
+        speechRate = (this[SettingsKeys.SPEECH_RATE] ?: defaults.speechRate)
+            .coerceIn(ScanDefaults.MIN_SPEECH_RATE, ScanDefaults.MAX_SPEECH_RATE),
+        speechVolume = (this[SettingsKeys.SPEECH_VOLUME] ?: defaults.speechVolume)
+            .coerceIn(ScanDefaults.MIN_SPEECH_VOLUME, ScanDefaults.MAX_SPEECH_VOLUME),
         themeMode = enumOrDefault(SettingsKeys.THEME_MODE, defaults.themeMode),
         fontScale = (this[SettingsKeys.FONT_SCALE] ?: defaults.fontScale)
             .coerceIn(ScanDefaults.MIN_FONT_SCALE, ScanDefaults.MAX_FONT_SCALE),
@@ -114,6 +120,8 @@ fun MutablePreferences.writeAppSettings(settings: AppSettings) {
     this[SettingsKeys.SOUND_FEEDBACK] = settings.soundFeedback
     this[SettingsKeys.VIBRATION_FEEDBACK] = settings.vibrationFeedback
     this[SettingsKeys.AUDIO_GUIDANCE] = settings.audioGuidance
+    this[SettingsKeys.SPEECH_RATE] = settings.speechRate
+    this[SettingsKeys.SPEECH_VOLUME] = settings.speechVolume
     this[SettingsKeys.THEME_MODE] = settings.themeMode.name
     this[SettingsKeys.FONT_SCALE] = settings.fontScale
     this[SettingsKeys.BUTTON_SCALE] = settings.buttonScale

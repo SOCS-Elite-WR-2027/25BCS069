@@ -1,6 +1,7 @@
 package com.switchcontrol.app.utils
 
 import android.content.Context
+import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import java.util.Locale
 
@@ -29,17 +30,26 @@ class SpeechAnnouncer(context: Context) {
         }
     }
 
-    fun speak(text: String, interrupt: Boolean = true) {
+    fun speak(
+        text: String,
+        interrupt: Boolean = true,
+        rate: Float = 1f,
+        volume: Float = 1f
+    ) {
         if (released || text.isBlank()) return
         if (!ready) {
             pending = text
             return
         }
         runCatching {
+            tts?.setSpeechRate(rate.coerceIn(0.5f, 2f))
+            val params = Bundle().apply {
+                putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, volume.coerceIn(0f, 1f))
+            }
             tts?.speak(
                 text,
                 if (interrupt) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD,
-                null,
+                params,
                 "switchcontrol-${text.hashCode()}"
             )
         }

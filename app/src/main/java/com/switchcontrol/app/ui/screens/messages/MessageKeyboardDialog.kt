@@ -66,7 +66,11 @@ fun MessageKeyboardDialog(
     fun press(key: String) {
         when (key) {
             "Shift" -> shift = !shift
-            "Speak" -> announcer.speak(text.ifBlank { "Nothing to speak yet." })
+            "Speak" -> announcer.speak(
+                text.ifBlank { "Nothing to speak yet." },
+                rate = settings.speechRate,
+                volume = settings.speechVolume
+            )
             "Done" -> onDismiss()
             else -> {
                 onTextChange(applyComposerKey(text, key, shift))

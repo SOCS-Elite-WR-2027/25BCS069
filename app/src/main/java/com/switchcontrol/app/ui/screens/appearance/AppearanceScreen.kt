@@ -1,5 +1,6 @@
 package com.switchcontrol.app.ui.screens.appearance
 
+import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -30,8 +31,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -42,12 +46,15 @@ import com.switchcontrol.app.utils.formatSeconds
 import com.switchcontrol.app.domain.model.AppSettings
 import com.switchcontrol.app.domain.model.ScanDefaults
 import com.switchcontrol.app.domain.model.ThemeMode
+import com.switchcontrol.app.ui.components.BigControlButton
 import com.switchcontrol.app.ui.components.ScreenScaffold
 import com.switchcontrol.app.ui.components.SectionCard
 import com.switchcontrol.app.ui.components.SegmentedChoice
+import com.switchcontrol.app.ui.components.SettingNavRow
 import com.switchcontrol.app.ui.components.SettingSlider
 import com.switchcontrol.app.ui.components.SettingToggleRow
 import com.switchcontrol.app.ui.settings.SettingsViewModel
+import com.switchcontrol.app.utils.SpeechAnnouncer
 import kotlin.math.roundToInt
 
 private data class HighlightColor(val name: String, val argb: Long)
@@ -67,6 +74,11 @@ fun AppearanceScreen(
     settingsViewModel: SettingsViewModel,
     onBack: () -> Unit
 ) {
+    val context = LocalContext.current
+    val announcer = remember(context) { SpeechAnnouncer(context) }
+    DisposableEffect(Unit) {
+        onDispose { announcer.release() }
+    }
     val themeLabel = when (settings.themeMode) {
         ThemeMode.SYSTEM -> "System"
         ThemeMode.LIGHT -> "Light"
@@ -237,6 +249,58 @@ fun AppearanceScreen(
                     },
                     icon = Icons.Rounded.RecordVoiceOver,
                     description = "Speaks the label of the highlighted option"
+                )
+            }
+
+            SectionCard(title = "Voice assistance", icon = Icons.Rounded.RecordVoiceOver) {
+                SettingSlider(
+                    title = "Speaking speed",
+                    valueLabel = String.format(java.util.Locale.US, "%.1f×", settings.speechRate),
+                    value = settings.speechRate,
+                    onValueChange = { value ->
+                        settingsViewModel.update { it.copy(speechRate = value) }
+                    },
+                    valueRange = ScanDefaults.MIN_SPEECH_RATE..ScanDefaults.MAX_SPEECH_RATE,
+                    steps = 5
+                )
+                Spacer(Modifier.height(10.dp))
+                SettingSlider(
+                    title = "Speech volume",
+                    valueLabel = "${(settings.speechVolume * 100).roundToInt()}%",
+                    value = settings.speechVolume,
+                    onValueChange = { value ->
+                        settingsViewModel.update { it.copy(speechVolume = value) }
+                    },
+                    valueRange = ScanDefaults.MIN_SPEECH_VOLUME..ScanDefaults.MAX_SPEECH_VOLUME,
+                    steps = 9
+                )
+                Spacer(Modifier.height(12.dp))
+                BigControlButton(
+                    label = "Preview voice",
+                    icon = Icons.Rounded.RecordVoiceOver,
+                    onClick = {
+                        announcer.speak(
+                            "This is how SwitchControl will speak.",
+                            rate = settings.speechRate,
+                            volume = settings.speechVolume
+                        )
+                    }
+                )
+                Spacer(Modifier.height(8.dp))
+                SettingNavRow(
+                    title = "System voice",
+                    description = "Pick the installed voice in Android settings",
+                    icon = Icons.Rounded.RecordVoiceOver,
+                    onClick = {
+                        runCatching {
+                            context.startActivity(Intent("com.android.settings.TTS_SETTINGS"))
+                        }
+                    }
+                )
+                Text(
+                    "Voice output is optional. Turn spoken feedback off under Feedback; basic operation never depends on it. If no text-to-speech engine is installed, these controls stay silent.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
