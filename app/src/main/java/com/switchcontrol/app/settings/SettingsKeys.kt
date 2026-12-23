@@ -33,7 +33,9 @@ object SettingsKeys {
     val AUDIO_GUIDANCE = booleanPreferencesKey("audio_guidance")
     val THEME_MODE = stringPreferencesKey("theme_mode")
     val FONT_SCALE = floatPreferencesKey("font_scale")
+    val BUTTON_SCALE = floatPreferencesKey("button_scale")
     val HIGH_CONTRAST = booleanPreferencesKey("high_contrast")
+    val REDUCED_MOTION = booleanPreferencesKey("reduced_motion")
     val SWITCH_KEY_CODE = intPreferencesKey("switch_key_code")
     val SWITCH_KEY_LABEL = stringPreferencesKey("switch_key_label")
     val SWITCH_SOURCE = stringPreferencesKey("switch_source")
@@ -72,7 +74,10 @@ fun Preferences.toAppSettings(): AppSettings {
         themeMode = enumOrDefault(SettingsKeys.THEME_MODE, defaults.themeMode),
         fontScale = (this[SettingsKeys.FONT_SCALE] ?: defaults.fontScale)
             .coerceIn(ScanDefaults.MIN_FONT_SCALE, ScanDefaults.MAX_FONT_SCALE),
+        buttonScale = (this[SettingsKeys.BUTTON_SCALE] ?: defaults.buttonScale)
+            .coerceIn(ScanDefaults.MIN_BUTTON_SCALE, ScanDefaults.MAX_BUTTON_SCALE),
         highContrast = this[SettingsKeys.HIGH_CONTRAST] ?: defaults.highContrast,
+        reducedMotion = this[SettingsKeys.REDUCED_MOTION] ?: defaults.reducedMotion,
         switchKeyCode = this[SettingsKeys.SWITCH_KEY_CODE] ?: defaults.switchKeyCode,
         switchKeyLabel = this[SettingsKeys.SWITCH_KEY_LABEL] ?: defaults.switchKeyLabel,
         switchSource = enumOrDefault(SettingsKeys.SWITCH_SOURCE, defaults.switchSource),
@@ -102,7 +107,9 @@ fun MutablePreferences.writeAppSettings(settings: AppSettings) {
     this[SettingsKeys.AUDIO_GUIDANCE] = settings.audioGuidance
     this[SettingsKeys.THEME_MODE] = settings.themeMode.name
     this[SettingsKeys.FONT_SCALE] = settings.fontScale
+    this[SettingsKeys.BUTTON_SCALE] = settings.buttonScale
     this[SettingsKeys.HIGH_CONTRAST] = settings.highContrast
+    this[SettingsKeys.REDUCED_MOTION] = settings.reducedMotion
     this[SettingsKeys.SWITCH_KEY_CODE] = settings.switchKeyCode
     this[SettingsKeys.SWITCH_KEY_LABEL] = settings.switchKeyLabel
     this[SettingsKeys.SWITCH_SOURCE] = settings.switchSource.name

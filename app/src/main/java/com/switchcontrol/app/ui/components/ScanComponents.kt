@@ -48,6 +48,7 @@ import com.switchcontrol.app.domain.model.ScanStatus
 import com.switchcontrol.app.domain.model.ScanUiState
 import com.switchcontrol.app.scanner.ScanPhase
 import com.switchcontrol.app.scanner.SwitchScannerState
+import com.switchcontrol.app.ui.theme.LocalControlScale
 import com.switchcontrol.app.ui.theme.Radius
 import com.switchcontrol.app.ui.theme.Sizes
 import com.switchcontrol.app.ui.theme.Spacing
@@ -71,6 +72,7 @@ fun AccessibleCard(
     content: (@Composable ColumnScope.() -> Unit)? = null
 ) {
     val highlighted = scanner?.isHighlighted(index) == true
+    val controlScale = LocalControlScale.current
     val shape = RoundedCornerShape(Radius.xl)
     Surface(
         onClick = onClick,
@@ -83,7 +85,7 @@ fun AccessibleCard(
         ),
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = Sizes.minCard)
+            .heightIn(min = Sizes.minCard * controlScale)
             .semantics {
                 if (highlighted) stateDescription = "Highlighted"
             }
@@ -149,6 +151,7 @@ fun LargeActionButton(
     contentColor: Color = MaterialTheme.colorScheme.onPrimary
 ) {
     val highlighted = scanner?.isHighlighted(index) == true
+    val controlScale = LocalControlScale.current
     val shape = RoundedCornerShape(Radius.lg)
     Button(
         onClick = onClick,
@@ -161,7 +164,7 @@ fun LargeActionButton(
         contentPadding = PaddingValues(horizontal = Spacing.xl, vertical = 14.dp),
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = Sizes.minAction)
+            .heightIn(min = Sizes.minAction * controlScale)
             .border(
                 width = if (highlighted) Sizes.highlightBorder else 0.dp,
                 color = if (highlighted) MaterialTheme.colorScheme.primary else Color.Transparent,

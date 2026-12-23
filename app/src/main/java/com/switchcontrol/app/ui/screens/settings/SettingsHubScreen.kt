@@ -128,8 +128,8 @@ fun SettingsHubScreen(
             Icons.Rounded.RecordVoiceOver
         ) { toggle { it.copy(audioGuidance = !it.audioGuidance) } },
         SettingsAction(
-            "Appearance",
-            "Theme, text size, contrast, highlight",
+            "Appearance & accessibility",
+            "Theme, text and button size, contrast, motion, feedback",
             Icons.Rounded.Palette
         ) { onNavigate(Route.Appearance) },
         SettingsAction(

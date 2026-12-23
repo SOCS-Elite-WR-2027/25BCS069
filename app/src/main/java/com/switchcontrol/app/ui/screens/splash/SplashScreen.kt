@@ -1,6 +1,8 @@
 package com.switchcontrol.app.ui.screens.splash
 
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -28,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.switchcontrol.app.ui.components.AppLogo
+import com.switchcontrol.app.ui.theme.LocalReducedMotion
 import kotlinx.coroutines.delay
 
 /**
@@ -41,8 +44,10 @@ fun SplashScreen(
     onFinished: (goToOnboarding: Boolean) -> Unit
 ) {
     var visible by remember { mutableStateOf(false) }
-    val alpha by animateFloatAsState(if (visible) 1f else 0f, tween(600), label = "splashAlpha")
-    val scale by animateFloatAsState(if (visible) 1f else 0.85f, tween(600), label = "splashScale")
+    val reducedMotion = LocalReducedMotion.current
+    val motionSpec: AnimationSpec<Float> = if (reducedMotion) snap() else tween(600)
+    val alpha by animateFloatAsState(if (visible) 1f else 0f, motionSpec, label = "splashAlpha")
+    val scale by animateFloatAsState(if (visible) 1f else 0.85f, motionSpec, label = "splashScale")
 
     LaunchedEffect(Unit) { visible = true }
 

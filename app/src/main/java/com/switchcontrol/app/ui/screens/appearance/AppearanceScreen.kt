@@ -18,10 +18,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.FormatSize
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.RecordVoiceOver
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.MaterialTheme
@@ -34,7 +36,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.switchcontrol.app.utils.formatSeconds
 import com.switchcontrol.app.domain.model.AppSettings
 import com.switchcontrol.app.domain.model.ScanDefaults
 import com.switchcontrol.app.domain.model.ThemeMode
@@ -63,6 +67,11 @@ fun AppearanceScreen(
     settingsViewModel: SettingsViewModel,
     onBack: () -> Unit
 ) {
+    val themeLabel = when (settings.themeMode) {
+        ThemeMode.SYSTEM -> "System"
+        ThemeMode.LIGHT -> "Light"
+        ThemeMode.DARK -> "Dark"
+    }
     ScreenScaffold(title = "Appearance & accessibility", onBack = onBack) { padding ->
         Column(
             modifier = Modifier
@@ -87,9 +96,27 @@ fun AppearanceScreen(
                 )
             }
 
-            SectionCard(title = "Text size", icon = Icons.Rounded.FormatSize) {
+            SectionCard(title = "Current preferences", icon = Icons.Rounded.Tune) {
+                PreferenceRow("Theme", themeLabel)
+                PreferenceRow("Text size", "${(settings.fontScale * 100).roundToInt()}%")
+                PreferenceRow("Button size", "${(settings.buttonScale * 100).roundToInt()}%")
+                PreferenceRow("Contrast", if (settings.highContrast) "High" else "Standard")
+                PreferenceRow("Motion", if (settings.reducedMotion) "Reduced" else "Full")
+                PreferenceRow("Scan speed", formatSeconds(settings.scanIntervalMs))
+                PreferenceRow("Switch", "${settings.switchKeyLabel} · ${settings.switchSource.label}")
+                PreferenceRow(
+                    "Feedback",
+                    listOfNotNull(
+                        "Sound".takeIf { settings.soundFeedback },
+                        "Vibration".takeIf { settings.vibrationFeedback },
+                        "Speech".takeIf { settings.audioGuidance }
+                    ).joinToString(", ").ifBlank { "Off" }
+                )
+            }
+
+            SectionCard(title = "Text & controls", icon = Icons.Rounded.FormatSize) {
                 SettingSlider(
-                    title = "Scale",
+                    title = "Text scale",
                     valueLabel = "${(settings.fontScale * 100).roundToInt()}%",
                     value = settings.fontScale,
                     onValueChange = { value ->
@@ -98,8 +125,19 @@ fun AppearanceScreen(
                     valueRange = ScanDefaults.MIN_FONT_SCALE..ScanDefaults.MAX_FONT_SCALE,
                     steps = 14
                 )
+                Spacer(Modifier.height(12.dp))
+                SettingSlider(
+                    title = "Button size",
+                    valueLabel = "${(settings.buttonScale * 100).roundToInt()}%",
+                    value = settings.buttonScale,
+                    onValueChange = { value ->
+                        settingsViewModel.update { it.copy(buttonScale = value) }
+                    },
+                    valueRange = ScanDefaults.MIN_BUTTON_SCALE..ScanDefaults.MAX_BUTTON_SCALE,
+                    steps = 10
+                )
                 Text(
-                    "All text and buttons grow together. Large targets are kept at least 64dp tall.",
+                    "Text and controls scale independently. Large targets never shrink below the 48dp accessibility minimum.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -113,6 +151,17 @@ fun AppearanceScreen(
                         settingsViewModel.update { it.copy(highContrast = enabled) }
                     },
                     description = "Pure black/white surfaces and a strong yellow focus colour"
+                )
+            }
+
+            SectionCard(title = "Motion", icon = Icons.Rounded.Animation) {
+                SettingToggleRow(
+                    title = "Reduce motion",
+                    checked = settings.reducedMotion,
+                    onCheckedChange = { enabled ->
+                        settingsViewModel.update { it.copy(reducedMotion = enabled) }
+                    },
+                    description = "Removes fades and transitions; content appears instantly"
                 )
             }
 
@@ -224,5 +273,28 @@ fun AppearanceScreen(
                 }
             }
         }
+    }
+}
+
+/** Label/value row used by the current-preferences summary. */
+@Composable
+private fun PreferenceRow(label: String, value: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold
+        )
     }
 }

@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.switchcontrol.app.ui.theme.Elevation
+import com.switchcontrol.app.ui.theme.LocalControlScale
 import com.switchcontrol.app.ui.theme.Radius
 import com.switchcontrol.app.ui.theme.Sizes
 import com.switchcontrol.app.ui.theme.Spacing
@@ -175,12 +176,13 @@ fun BigControlButton(
     contentColor: Color = MaterialTheme.colorScheme.onPrimary,
     subtitle: String? = null
 ) {
+    val controlScale = LocalControlScale.current
     Button(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = Sizes.minAction),
+            .heightIn(min = Sizes.minAction * controlScale),
         shape = RoundedCornerShape(Radius.lg),
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
@@ -217,12 +219,13 @@ fun ControlTile(
     tint: Color = MaterialTheme.colorScheme.primary,
     container: Color = MaterialTheme.colorScheme.surface
 ) {
+    val controlScale = LocalControlScale.current
     Surface(
         onClick = onClick,
         enabled = enabled,
         shape = RoundedCornerShape(Radius.lg),
         color = container,
-        modifier = modifier
+        modifier = modifier.heightIn(min = Sizes.minTouchTarget * controlScale)
     ) {
         Column(
             modifier = Modifier

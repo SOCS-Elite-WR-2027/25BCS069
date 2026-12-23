@@ -89,4 +89,7 @@ object ScanDefaults {
 
     const val MIN_FONT_SCALE: Float = 0.85f
     const val MAX_FONT_SCALE: Float = 1.6f
+
+    const val MIN_BUTTON_SCALE: Float = 0.85f
+    const val MAX_BUTTON_SCALE: Float = 1.4f
 }

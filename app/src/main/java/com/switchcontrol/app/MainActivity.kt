@@ -41,7 +41,9 @@ class MainActivity : ComponentActivity() {
             SwitchControlTheme(
                 themeMode = settings.themeMode,
                 fontScale = settings.fontScale,
-                highContrast = settings.highContrast
+                buttonScale = settings.buttonScale,
+                highContrast = settings.highContrast,
+                reducedMotion = settings.reducedMotion
             ) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),

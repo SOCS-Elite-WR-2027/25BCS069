@@ -5,7 +5,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
+import com.switchcontrol.app.domain.model.ScanDefaults
 import com.switchcontrol.app.domain.model.ThemeMode
 
 private val LightColors = lightColorScheme(
@@ -92,7 +94,9 @@ private val HighContrastDark = darkColorScheme(
 fun SwitchControlTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     fontScale: Float = 1f,
+    buttonScale: Float = 1f,
     highContrast: Boolean = false,
+    reducedMotion: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val dark = when (themeMode) {
@@ -106,9 +110,19 @@ fun SwitchControlTheme(
         dark -> DarkColors
         else -> LightColors
     }
-    MaterialTheme(
-        colorScheme = colors,
-        typography = SwitchTypography.scaled(fontScale.coerceIn(0.85f, 1.6f)),
-        content = content
-    )
+    CompositionLocalProvider(
+        LocalReducedMotion provides reducedMotion,
+        LocalControlScale provides buttonScale.coerceIn(
+            ScanDefaults.MIN_BUTTON_SCALE,
+            ScanDefaults.MAX_BUTTON_SCALE
+        )
+    ) {
+        MaterialTheme(
+            colorScheme = colors,
+            typography = SwitchTypography.scaled(
+                fontScale.coerceIn(ScanDefaults.MIN_FONT_SCALE, ScanDefaults.MAX_FONT_SCALE)
+            ),
+            content = content
+        )
+    }
 }

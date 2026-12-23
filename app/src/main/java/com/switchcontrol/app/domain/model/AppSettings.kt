@@ -23,7 +23,9 @@ data class AppSettings(
     // Appearance & accessibility
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val fontScale: Float = 1f,
+    val buttonScale: Float = 1f,
     val highContrast: Boolean = false,
+    val reducedMotion: Boolean = false,
 
     // Switch input
     val switchKeyCode: Int = 62, // KeyEvent.KEYCODE_SPACE

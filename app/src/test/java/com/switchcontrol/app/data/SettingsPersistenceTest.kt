@@ -41,7 +41,9 @@ class SettingsPersistenceTest {
             audioGuidance = true,
             themeMode = ThemeMode.DARK,
             fontScale = 1.25f,
+            buttonScale = 1.3f,
             highContrast = true,
+            reducedMotion = true,
             switchKeyCode = 66,
             switchKeyLabel = "Enter",
             switchSource = SwitchSource.USB,
@@ -68,6 +70,7 @@ class SettingsPersistenceTest {
             SettingsKeys.DEBOUNCE_MS to 1,
             SettingsKeys.ROW_COLUMN_COLUMNS to 99,
             SettingsKeys.FONT_SCALE to 5f,
+            SettingsKeys.BUTTON_SCALE to 5f,
             SettingsKeys.HIGHLIGHT_THICKNESS to 0
         )
 
@@ -77,6 +80,7 @@ class SettingsPersistenceTest {
         assertEquals(150, settings.debounceMs)
         assertEquals(4, settings.rowColumnColumns)
         assertEquals(1.6f, settings.fontScale, 0.0001f)
+        assertEquals(1.4f, settings.buttonScale, 0.0001f)
         assertEquals(1, settings.highlightThicknessDp)
     }
 
