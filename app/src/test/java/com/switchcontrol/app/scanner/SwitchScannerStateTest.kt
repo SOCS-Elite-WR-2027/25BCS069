@@ -32,6 +32,14 @@ class SwitchScannerStateTest {
     }
 
     @Test
+    fun `disabled scanner reports itself as disabled`() {
+        val state = SwitchScannerState()
+        state.configure(3, settings, isEnabled = false)
+
+        assertFalse(state.enabled)
+    }
+
+    @Test
     fun `manual mode disables the automatic timer`() {
         val state = SwitchScannerState()
         state.configure(3, settings.copy(scanMode = ScanMode.MANUAL), isEnabled = true)
