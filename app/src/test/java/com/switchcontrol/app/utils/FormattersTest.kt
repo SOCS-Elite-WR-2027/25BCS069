@@ -19,6 +19,13 @@ class FormattersTest {
     }
 
     @Test
+    fun `media positions are formatted as minutes and seconds`() {
+        assertEquals("0:00", formatDuration(0))
+        assertEquals("1:05", formatDuration(65_000))
+        assertEquals("3:00", formatDuration(180_000))
+    }
+
+    @Test
     fun `initials use the first two words`() {
         assertEquals("AS", initialsOf("Alex Smith"))
         assertEquals("M", initialsOf("Maria"))

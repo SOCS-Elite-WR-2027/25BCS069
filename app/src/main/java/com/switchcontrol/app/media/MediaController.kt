@@ -26,6 +26,21 @@ class MediaController(context: Context) {
     fun volumeUp(): Int? = adjustVolume(AudioManager.ADJUST_RAISE)
     fun volumeDown(): Int? = adjustVolume(AudioManager.ADJUST_LOWER)
 
+    fun isMuted(): Boolean? = runCatching {
+        audioManager?.isStreamMute(AudioManager.STREAM_MUSIC)
+    }.getOrNull()
+
+    /** Mutes or unmutes media and returns the resulting state. */
+    fun setMuted(muted: Boolean): Boolean? = runCatching {
+        val manager = audioManager ?: return null
+        manager.adjustStreamVolume(
+            AudioManager.STREAM_MUSIC,
+            if (muted) AudioManager.ADJUST_MUTE else AudioManager.ADJUST_UNMUTE,
+            AudioManager.FLAG_SHOW_UI
+        )
+        manager.isStreamMute(AudioManager.STREAM_MUSIC)
+    }.getOrNull()
+
     fun currentVolume(): Int? = runCatching {
         audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC)
     }.getOrNull()

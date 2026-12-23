@@ -6,6 +6,12 @@ fun formatSeconds(ms: Long): String = when {
     else -> String.format(java.util.Locale.US, "%.1f s", ms / 1000.0)
 }
 
+/** Formats a media position as m:ss. */
+fun formatDuration(ms: Long): String {
+    val totalSeconds = (ms / 1000).coerceAtLeast(0)
+    return "%d:%02d".format(totalSeconds / 60, totalSeconds % 60)
+}
+
 /** Formats a phone number for display without changing the dialable value. */
 fun formatPhoneNumber(number: String): String {
     val digits = number.filter { it.isDigit() || it == '+' }
