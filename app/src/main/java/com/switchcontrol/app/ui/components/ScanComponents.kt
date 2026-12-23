@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.TouchApp
@@ -37,8 +38,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -56,6 +60,7 @@ import com.switchcontrol.app.ui.theme.LocalControlScale
 import com.switchcontrol.app.ui.theme.Radius
 import com.switchcontrol.app.ui.theme.Sizes
 import com.switchcontrol.app.ui.theme.Spacing
+import com.switchcontrol.app.utils.SpeechAnnouncer
 import com.switchcontrol.app.utils.formatSeconds
 
 /**
@@ -240,6 +245,11 @@ fun ScanStatusBar(
     val total = scanner.itemCount
     val position = index?.plus(1)
     val active = scanner.enabled && !scanner.paused
+    val context = LocalContext.current
+    val announcer = remember { SpeechAnnouncer(context) }
+    DisposableEffect(Unit) {
+        onDispose { announcer.release() }
+    }
 
     Surface(
         shape = RoundedCornerShape(18.dp),
@@ -303,6 +313,23 @@ fun ScanStatusBar(
                     Icon(
                         imageVector = Icons.Rounded.Refresh,
                         contentDescription = "Restart scanning from the first option"
+                    )
+                }
+                IconButton(
+                    onClick = {
+                        val spoken = when {
+                            !scanner.enabled -> "Scanning is off."
+                            scanner.paused -> "Scanning paused."
+                            index == null -> "Nothing to scan."
+                            else -> "Option ${index + 1} of $total: $label."
+                        }
+                        announcer.speak(spoken)
+                    },
+                    enabled = scanner.enabled
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.RecordVoiceOver,
+                        contentDescription = "Read the highlighted option aloud"
                     )
                 }
             }

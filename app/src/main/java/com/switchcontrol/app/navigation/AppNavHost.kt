@@ -14,6 +14,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.switchcontrol.app.domain.model.AppSettings
+import com.switchcontrol.app.security.ProfileSession
 import com.switchcontrol.app.ui.components.SwitchNavigationRail
 import com.switchcontrol.app.ui.screens.about.AboutScreen
 import com.switchcontrol.app.ui.screens.accessibility.AccessibilitySetupScreen
@@ -22,6 +23,8 @@ import com.switchcontrol.app.ui.screens.calls.PhoneCallsScreen
 import com.switchcontrol.app.ui.screens.dashboard.DashboardScreen
 import com.switchcontrol.app.ui.screens.emergency.EmergencyScreen
 import com.switchcontrol.app.ui.screens.help.HelpScreen
+import com.switchcontrol.app.ui.screens.login.LoginScreen
+import com.switchcontrol.app.ui.screens.login.PinSetupScreen
 import com.switchcontrol.app.ui.screens.media.MediaControlScreen
 import com.switchcontrol.app.ui.screens.messages.MessagesScreen
 import com.switchcontrol.app.ui.screens.onboarding.OnboardingScreen
@@ -100,11 +103,41 @@ private fun SwitchNavGraph(
                 ready = ready,
                 onboardingCompleted = settings.onboardingCompleted,
                 onFinished = { goToOnboarding ->
-                    val destination = if (goToOnboarding) Route.Onboarding else Route.Dashboard
+                    val destination = when {
+                        settings.pinHash.isNotBlank() && !ProfileSession.unlocked -> Route.Login
+                        goToOnboarding -> Route.Onboarding
+                        else -> Route.Dashboard
+                    }
                     navController.navigate(destination.path) {
                         popUpTo(Route.Splash.path) { inclusive = true }
                     }
                 }
+            )
+        }
+
+        composable(Route.Login.path) {
+            LoginScreen(
+                settings = settings,
+                settingsViewModel = settingsViewModel,
+                onUnlocked = {
+                    val destination = if (settings.onboardingCompleted) {
+                        Route.Dashboard
+                    } else {
+                        Route.Onboarding
+                    }
+                    navController.navigate(destination.path) {
+                        popUpTo(navController.graph.id) { inclusive = true }
+                    }
+                }
+            )
+        }
+
+        composable(Route.PinSetup.path) {
+            PinSetupScreen(
+                settings = settings,
+                settingsViewModel = settingsViewModel,
+                onDone = { navController.popBackStack() },
+                onCancel = { navController.popBackStack() }
             )
         }
 
@@ -125,6 +158,7 @@ private fun SwitchNavGraph(
         composable(Route.Dashboard.path) {
             DashboardScreen(
                 settings = settings,
+                settingsViewModel = settingsViewModel,
                 onNavigate = { route -> navController.navigate(route.path) }
             )
         }
@@ -179,6 +213,12 @@ private fun SwitchNavGraph(
                 settings = settings,
                 settingsViewModel = settingsViewModel,
                 onNavigate = { route -> navController.navigate(route.path) },
+                onSignOut = {
+                    ProfileSession.unlocked = false
+                    navController.navigate(Route.Login.path) {
+                        popUpTo(navController.graph.id) { inclusive = true }
+                    }
+                },
                 onBack = { navController.popBackStack() }
             )
         }

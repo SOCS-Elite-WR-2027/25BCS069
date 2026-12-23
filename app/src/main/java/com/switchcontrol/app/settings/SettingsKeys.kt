@@ -24,6 +24,8 @@ import com.switchcontrol.app.domain.model.ThemeMode
  */
 object SettingsKeys {
     val DISPLAY_NAME = stringPreferencesKey("display_name")
+    val PIN_SALT = stringPreferencesKey("pin_salt")
+    val PIN_HASH = stringPreferencesKey("pin_hash")
     val SCAN_INTERVAL = longPreferencesKey("scan_interval_ms")
     val SCAN_MODE = stringPreferencesKey("scan_mode")
     val SCAN_STRATEGY = stringPreferencesKey("scan_strategy")
@@ -52,6 +54,7 @@ object SettingsKeys {
     val EMERGENCY_CONTACT_NUMBER = stringPreferencesKey("emergency_contact_number")
     val FAVORITE_NUMBERS = stringSetPreferencesKey("favorite_numbers")
     val CUSTOM_PHRASES = stringSetPreferencesKey("custom_phrases")
+    val FAVORITE_PHRASES = stringSetPreferencesKey("favorite_phrases")
     val SMART_HOME_URL = stringPreferencesKey("smart_home_url")
     val SMART_HOME_TOKEN = stringPreferencesKey("smart_home_token")
     val SMART_HOME_DEMO = booleanPreferencesKey("smart_home_demo")
@@ -69,6 +72,8 @@ fun Preferences.toAppSettings(): AppSettings {
         displayName = (this[SettingsKeys.DISPLAY_NAME] ?: defaults.displayName)
             .trim()
             .take(TextLimits.MAX_DISPLAY_NAME),
+        pinSalt = this[SettingsKeys.PIN_SALT] ?: defaults.pinSalt,
+        pinHash = this[SettingsKeys.PIN_HASH] ?: defaults.pinHash,
         scanIntervalMs = (this[SettingsKeys.SCAN_INTERVAL] ?: defaults.scanIntervalMs)
             .coerceIn(ScanDefaults.MIN_INTERVAL_MS, ScanDefaults.MAX_INTERVAL_MS),
         scanMode = enumOrDefault(SettingsKeys.SCAN_MODE, defaults.scanMode),
@@ -108,6 +113,7 @@ fun Preferences.toAppSettings(): AppSettings {
         customPhrases = PhraseBank.sanitize(
             this[SettingsKeys.CUSTOM_PHRASES] ?: defaults.customPhrases
         ).toSet(),
+        favoritePhrases = this[SettingsKeys.FAVORITE_PHRASES] ?: defaults.favoritePhrases,
         smartHomeUrl = this[SettingsKeys.SMART_HOME_URL] ?: defaults.smartHomeUrl,
         smartHomeToken = this[SettingsKeys.SMART_HOME_TOKEN] ?: defaults.smartHomeToken,
         smartHomeDemoMode = this[SettingsKeys.SMART_HOME_DEMO] ?: defaults.smartHomeDemoMode
@@ -117,6 +123,8 @@ fun Preferences.toAppSettings(): AppSettings {
 /** Writes the complete settings model into [this] preferences map. */
 fun MutablePreferences.writeAppSettings(settings: AppSettings) {
     this[SettingsKeys.DISPLAY_NAME] = settings.displayName.trim().take(TextLimits.MAX_DISPLAY_NAME)
+    this[SettingsKeys.PIN_SALT] = settings.pinSalt
+    this[SettingsKeys.PIN_HASH] = settings.pinHash
     this[SettingsKeys.SCAN_INTERVAL] = settings.scanIntervalMs
     this[SettingsKeys.SCAN_MODE] = settings.scanMode.name
     this[SettingsKeys.SCAN_STRATEGY] = settings.scanStrategy.name
@@ -145,6 +153,7 @@ fun MutablePreferences.writeAppSettings(settings: AppSettings) {
     this[SettingsKeys.EMERGENCY_CONTACT_NUMBER] = settings.emergencyContactNumber
     this[SettingsKeys.FAVORITE_NUMBERS] = settings.favoriteNumbers
     this[SettingsKeys.CUSTOM_PHRASES] = PhraseBank.sanitize(settings.customPhrases).toSet()
+    this[SettingsKeys.FAVORITE_PHRASES] = settings.favoritePhrases
     this[SettingsKeys.SMART_HOME_URL] = settings.smartHomeUrl
     this[SettingsKeys.SMART_HOME_TOKEN] = settings.smartHomeToken
     this[SettingsKeys.SMART_HOME_DEMO] = settings.smartHomeDemoMode

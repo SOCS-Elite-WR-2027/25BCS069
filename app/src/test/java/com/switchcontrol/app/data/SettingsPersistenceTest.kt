@@ -31,6 +31,8 @@ class SettingsPersistenceTest {
     fun `every setting round trips through preferences`() {
         val original = AppSettings(
             displayName = "Alex",
+            pinSalt = "salt-value",
+            pinHash = "hash-value",
             scanIntervalMs = 3_000L,
             scanMode = ScanMode.MANUAL,
             scanStrategy = ScanStrategy.ROW_COLUMN,
@@ -59,6 +61,7 @@ class SettingsPersistenceTest {
             emergencyContactNumber = "+15551234567",
             favoriteNumbers = setOf("+15551234567"),
             customPhrases = setOf("I need a drink.", "Please open the window."),
+            favoritePhrases = setOf("Hello."),
             smartHomeUrl = "https://homeassistant.local:8123",
             smartHomeToken = "token-123",
             smartHomeDemoMode = false

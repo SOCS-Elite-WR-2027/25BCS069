@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Badge
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.RestartAlt
@@ -66,10 +67,12 @@ fun ProfileScreen(
     settings: AppSettings,
     settingsViewModel: SettingsViewModel,
     onNavigate: (Route) -> Unit,
+    onSignOut: () -> Unit,
     onBack: () -> Unit
 ) {
     var name by remember(settings.displayName) { mutableStateOf(settings.displayName) }
     var confirmReset by remember { mutableStateOf(false) }
+    var confirmRemoveLock by remember { mutableStateOf(false) }
 
     val themeLabel = when (settings.themeMode) {
         ThemeMode.SYSTEM -> "System"
@@ -98,6 +101,23 @@ fun ProfileScreen(
             "${formatSeconds(settings.scanIntervalMs)} · ${settings.scanStrategy.label}",
             Icons.Rounded.Speed
         ) { onNavigate(Route.ScanSpeed) },
+        ProfileAction(
+            "Set or change PIN",
+            if (settings.pinHash.isBlank()) "No app lock yet" else "App lock is on",
+            Icons.Rounded.Lock
+        ) { onNavigate(Route.PinSetup) },
+        ProfileAction(
+            "Remove app lock",
+            if (settings.pinHash.isBlank()) "No PIN is set" else "Open the app without a PIN",
+            Icons.Rounded.Lock
+        ) { confirmRemoveLock = true },
+        ProfileAction(
+            "Lock now",
+            if (settings.pinHash.isBlank()) "Set a PIN first" else "Ask for the PIN again",
+            Icons.Rounded.Lock
+        ) {
+            if (settings.pinHash.isBlank()) onNavigate(Route.PinSetup) else onSignOut()
+        },
         ProfileAction(
             "Reset profile",
             "Clears the display name and saved phrases",
@@ -224,6 +244,23 @@ fun ProfileScreen(
                 if (index == 1) {
                     name = ""
                     settingsViewModel.resetProfile()
+                }
+            }
+        )
+    }
+
+    if (confirmRemoveLock) {
+        SwitchActionDialog(
+            title = "Remove app lock?",
+            message = "The PIN will be deleted and the app will open without it. Your other settings are kept.",
+            options = listOf("Cancel", "Remove app lock"),
+            settings = settings,
+            destructiveIndex = 1,
+            onDismiss = { confirmRemoveLock = false },
+            onSelect = { index ->
+                confirmRemoveLock = false
+                if (index == 1) {
+                    settingsViewModel.update { it.copy(pinHash = "", pinSalt = "") }
                 }
             }
         )

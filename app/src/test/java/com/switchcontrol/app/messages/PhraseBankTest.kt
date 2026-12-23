@@ -27,6 +27,31 @@ class PhraseBankTest {
     }
 
     @Test
+    fun `favourites are lifted to the top without duplicates`() {
+        val groups = PhraseBank.groups(favorites = setOf("Hello."))
+
+        assertEquals(PhraseCategory.FAVOURITES, groups.first().category)
+        assertEquals(listOf("Hello."), groups.first().phrases)
+
+        val all = groups.flatMap { it.phrases }
+        assertEquals(all.size, all.distinct().size)
+    }
+
+    @Test
+    fun `search filters phrases case insensitively`() {
+        val matches = PhraseBank.search(PhraseBank.groups(), "help").flatMap { it.phrases }
+
+        assertTrue(matches.isNotEmpty())
+        assertTrue(matches.all { it.contains("help", ignoreCase = true) })
+    }
+
+    @Test
+    fun `blank search keeps every group`() {
+        val groups = PhraseBank.groups()
+        assertEquals(groups, PhraseBank.search(groups, "   "))
+    }
+
+    @Test
     fun `flattened phrases keep the group order used by the scanner`() {
         val custom = setOf("A", "B")
         assertEquals(

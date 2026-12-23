@@ -3,6 +3,8 @@ package com.switchcontrol.app.navigation
 /** All destinations of the app. */
 sealed class Route(val path: String) {
     data object Splash : Route("splash")
+    data object Login : Route("login")
+    data object PinSetup : Route("pin_setup")
     data object Onboarding : Route("onboarding")
     data object Dashboard : Route("dashboard")
     data object Calls : Route("calls")

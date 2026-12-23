@@ -8,6 +8,10 @@ package com.switchcontrol.app.domain.model
 data class AppSettings(
     // Profile
     val displayName: String = "",
+    // Local sign-in. A salted hash, never the PIN itself. This is a
+    // convenience lock for the UI, not encryption of the stored data.
+    val pinSalt: String = "",
+    val pinHash: String = "",
 
     // Scanning
     val scanIntervalMs: Long = ScanDefaults.DEFAULT_INTERVAL_MS,
@@ -52,6 +56,7 @@ data class AppSettings(
 
     // Messaging
     val customPhrases: Set<String> = emptySet(),
+    val favoritePhrases: Set<String> = emptySet(),
 
     // Smart home
     val smartHomeUrl: String = "",

@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -55,6 +56,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.switchcontrol.app.domain.model.AppSettings
+import com.switchcontrol.app.domain.model.ScanDefaults
 import com.switchcontrol.app.domain.model.ScanStatus
 import com.switchcontrol.app.domain.model.ScanUiState
 import com.switchcontrol.app.navigation.Route
@@ -65,6 +67,7 @@ import com.switchcontrol.app.ui.components.ScanStatusBar
 import com.switchcontrol.app.ui.components.StatusChip
 import com.switchcontrol.app.ui.components.SwitchStatusIndicator
 import com.switchcontrol.app.ui.dashboard.DashboardViewModel
+import com.switchcontrol.app.ui.settings.SettingsViewModel
 import com.switchcontrol.app.ui.theme.Radius
 import com.switchcontrol.app.ui.theme.Sizes
 import com.switchcontrol.app.ui.theme.Spacing
@@ -72,18 +75,21 @@ import com.switchcontrol.app.ui.theme.SuccessContainerLight
 import com.switchcontrol.app.ui.theme.SuccessGreen
 import com.switchcontrol.app.ui.theme.WarningAmber
 import com.switchcontrol.app.ui.theme.WarningContainerLight
+import com.switchcontrol.app.utils.formatSeconds
 
 private data class DashboardFeature(
     val title: String,
     val subtitle: String,
     val icon: ImageVector,
-    val route: Route
+    val route: Route? = null,
+    val perform: (() -> Unit)? = null
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardScreen(
     settings: AppSettings,
+    settingsViewModel: SettingsViewModel,
     onNavigate: (Route) -> Unit,
     viewModel: DashboardViewModel = viewModel()
 ) {
@@ -96,14 +102,36 @@ fun DashboardScreen(
         onPauseOrDispose { }
     }
 
-    val features = remember {
+    val features = remember(settings.scanIntervalMs) {
         listOf(
-            DashboardFeature("Phone calls", "Call a contact or emergency number", Icons.Rounded.Call, Route.Calls),
-            DashboardFeature("Messages", "Preset and custom text messages", Icons.Rounded.Chat, Route.Messages),
-            DashboardFeature("Media control", "Play, pause, next, volume", Icons.Rounded.PlayCircle, Route.Media),
-            DashboardFeature("Smart home", "Lights, fans, AC and plugs", Icons.Rounded.Home, Route.SmartHome),
-            DashboardFeature("Emergency", "Call for help with confirmation", Icons.Rounded.Emergency, Route.Emergency),
-            DashboardFeature("Switch settings", "Input, scanning and accessibility", Icons.Rounded.Settings, Route.Settings)
+            DashboardFeature(
+                title = "Faster scan",
+                subtitle = "Now ${formatSeconds(settings.scanIntervalMs)}",
+                icon = Icons.Rounded.Speed,
+                perform = {
+                    settingsViewModel.setScanInterval(
+                        (settings.scanIntervalMs / 1.5).toLong()
+                            .coerceAtLeast(ScanDefaults.MIN_INTERVAL_MS)
+                    )
+                }
+            ),
+            DashboardFeature(
+                title = "Slower scan",
+                subtitle = "Now ${formatSeconds(settings.scanIntervalMs)}",
+                icon = Icons.Rounded.Speed,
+                perform = {
+                    settingsViewModel.setScanInterval(
+                        (settings.scanIntervalMs * 1.5).toLong()
+                            .coerceAtMost(ScanDefaults.MAX_INTERVAL_MS)
+                    )
+                }
+            ),
+            DashboardFeature("Phone calls", "Call a contact or emergency number", Icons.Rounded.Call, route = Route.Calls),
+            DashboardFeature("Messages", "Preset and custom text messages", Icons.Rounded.Chat, route = Route.Messages),
+            DashboardFeature("Media control", "Play, pause, next, volume", Icons.Rounded.PlayCircle, route = Route.Media),
+            DashboardFeature("Smart home", "Lights, fans, AC and plugs", Icons.Rounded.Home, route = Route.SmartHome),
+            DashboardFeature("Emergency", "Call for help with confirmation", Icons.Rounded.Emergency, route = Route.Emergency),
+            DashboardFeature("Switch settings", "Input, scanning and accessibility", Icons.Rounded.Settings, route = Route.Settings)
         )
     }
 
@@ -112,7 +140,10 @@ fun DashboardScreen(
         enabled = settings.appScanningEnabled,
         settings = settings,
         labels = features.map { it.title },
-        onSelect = { index -> features.getOrNull(index)?.let { onNavigate(it.route) } }
+        onSelect = { index ->
+            val feature = features.getOrNull(index) ?: return@rememberSwitchScanner
+            feature.route?.let(onNavigate) ?: feature.perform?.invoke()
+        }
     )
 
     Scaffold(
@@ -195,7 +226,9 @@ fun DashboardScreen(
                     title = feature.title,
                     subtitle = feature.subtitle,
                     icon = feature.icon,
-                    onClick = { onNavigate(feature.route) }
+                    onClick = {
+                        feature.route?.let(onNavigate) ?: feature.perform?.invoke()
+                    }
                 )
             }
 

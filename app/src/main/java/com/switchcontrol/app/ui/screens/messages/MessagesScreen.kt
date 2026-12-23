@@ -69,6 +69,7 @@ fun MessagesScreen(
     var showPicker by remember { mutableStateOf(false) }
     var showConfirm by remember { mutableStateOf(false) }
     var keyboardOpen by remember { mutableStateOf(false) }
+    var phraseQuery by remember { mutableStateOf("") }
 
     val contactsPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -81,8 +82,11 @@ fun MessagesScreen(
         onPauseOrDispose { }
     }
 
-    val phraseGroups = remember(settings.customPhrases) {
-        PhraseBank.groups(settings.customPhrases)
+    val phraseGroups = remember(settings.customPhrases, settings.favoritePhrases, phraseQuery) {
+        PhraseBank.search(
+            PhraseBank.groups(settings.customPhrases, settings.favoritePhrases),
+            phraseQuery
+        )
     }
     val phrases = remember(phraseGroups) { phraseGroups.flatMap { it.phrases } }
     val phraseCount = phrases.size
@@ -92,8 +96,10 @@ fun MessagesScreen(
     val demoIndex = sendIndex + 1
     val savePhraseIndex = demoIndex + 1
     val clearPhrasesIndex = savePhraseIndex + 1
+    val favouriteIndex = clearPhrasesIndex + 1
+    val messageIsFavourite = state.text.trim() in settings.favoritePhrases
 
-    val actions = remember(phrases, state.demoMode) {
+    val actions = remember(phrases, state.demoMode, messageIsFavourite) {
         buildList {
             add("Choose recipient")
             phrases.forEach { add(it) }
@@ -102,6 +108,19 @@ fun MessagesScreen(
             add(if (state.demoMode) "Demo messaging: on" else "Demo messaging: off")
             add("Save message as my phrase")
             add("Clear my phrases")
+            add(if (messageIsFavourite) "Remove from favourites" else "Favourite this message")
+        }
+    }
+
+    fun toggleFavourite() {
+        val phrase = state.text.trim()
+        if (phrase.isEmpty()) return
+        settingsViewModel.update { current ->
+            if (phrase in current.favoritePhrases) {
+                current.copy(favoritePhrases = current.favoritePhrases - phrase)
+            } else {
+                current.copy(favoritePhrases = current.favoritePhrases + phrase)
+            }
         }
     }
 
@@ -131,6 +150,8 @@ fun MessagesScreen(
                 }
                 clearPhrasesIndex ->
                     settingsViewModel.update { it.copy(customPhrases = emptySet()) }
+
+                favouriteIndex -> toggleFavourite()
             }
         }
     )
@@ -218,7 +239,11 @@ fun MessagesScreen(
                         AccessibleCard(
                             index = index + 1,
                             scanner = scanner,
-                            title = if (state.text == phrase) "✓ $phrase" else phrase,
+                            title = buildString {
+                                if (phrase in settings.favoritePhrases) append("★ ")
+                                if (state.text == phrase) append("✓ ")
+                                append(phrase)
+                            },
                             subtitle = group.category.label,
                             icon = if (state.text == phrase) Icons.Rounded.CheckCircle
                             else Icons.Rounded.Chat,
@@ -236,6 +261,13 @@ fun MessagesScreen(
                         label = "Message",
                         singleLine = false,
                         supportingText = "While typing, the switch key types normally instead of scanning."
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    AccessibleTextField(
+                        value = phraseQuery,
+                        onValueChange = { phraseQuery = it },
+                        label = "Search phrases",
+                        placeholder = "Filter by words"
                     )
                 }
             }
@@ -303,6 +335,17 @@ fun MessagesScreen(
                     onClick = {
                         settingsViewModel.update { it.copy(customPhrases = emptySet()) }
                     }
+                )
+            }
+
+            item {
+                AccessibleCard(
+                    index = favouriteIndex,
+                    scanner = scanner,
+                    title = actions[favouriteIndex],
+                    subtitle = state.text.ifBlank { "Type a message first" }.take(60),
+                    icon = Icons.Rounded.Chat,
+                    onClick = { toggleFavourite() }
                 )
             }
 
